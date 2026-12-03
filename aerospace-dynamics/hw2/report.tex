@@ -1,0 +1,269 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\newcommand{\SI}[2]{\ensuremath{#1\,\mathrm{#2}}}  % minimal stand-in for siunitx
+\usepackage{caption}
+\usepackage{hyperref}
+
+\newcommand{\thn}{\theta_{nac}}
+\newcommand{\ts}{\theta_{1s}}
+
+\title{MECA2830 Aerospace Dynamics\\[2pt]\large HW2: Trim and stability of a tilt-rotor aircraft}
+\author{Name 1 \and Name 2}  % TODO: fill in
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Model and conventions}
+
+The XV-15 model is built from the sub-models of the statement.
+The code is in \texttt{model.py}, and Part~1 uses \texttt{trim.py}, \texttt{plot\_trim.py} and \texttt{plot\_fbd.py}.
+The statement leaves some points open. The choices made for them are listed below and are used consistently throughout.
+
+\paragraph{Axes and geometry.}
+\begin{itemize}
+  \item Body axes: $x$ forward along the fuselage reference axis and $z$ downward. The origin is the \emph{total} CG, which moves with $\thn$.
+  \item The distances of Table~1 are measured aft of the datum, so a point at distance $l$ has $x=-l$.
+  \item The tilt shaft, the wing-body neutral point and the tail lie on the reference axis.
+  \item The airframe CG is at $z_c=-0.4$\,m ``above'' the axis, i.e.\ \SI{0.4}{m} below it.
+  \item With $\mathbf s=(\cos\thn,-\sin\thn)$ the nacelle unit vector, the hub is at $l_{hub}\mathbf s$ and the nacelle CG at $l_2\mathbf s$ from the tilt shaft.
+  \item The total CG is therefore
+\begin{equation}
+  \mathbf r_{cg}=\frac{M_{af}\,\mathbf r_{af}+2M_{nac}\,\mathbf r_{nac}(\thn)}{M_{tot}},\qquad M_{af}=M_{tot}-2M_{nac}=\SI{5500}{kg}.
+\end{equation}
+\end{itemize}
+
+\paragraph{Rotor data.}
+\begin{itemize}
+  \item The table is a regular grid: $\theta_0\in[0,28^\circ]$, $V\in[0,100]$\,m/s and shaft pitch $\in[0,95^\circ]$.
+  \item The trends in the data identify the shaft pitch as the rotor angle of attack $\alpha_r$ of Fig.~3, the angle between $V_\infty$ and the shaft. At $0^\circ$ the rotor works as a propeller in axial flow: $C_{Hx}=0$ and $C_T$ is minimal. At $90^\circ$ it is edgewise, as a helicopter rotor in forward flight. Beyond $90^\circ$, $C_Q<0$ (windmilling).
+  \item In level flight $\alpha_r=\alpha+\thn$.
+  \item The coefficients use the helicopter normalisation:
+\begin{equation}
+  T=C_T\,\rho A(\Omega R)^2,\quad H_x=C_{Hx}\,\rho A(\Omega R)^2,\quad P=\Omega Q=C_Q\,\rho A(\Omega R)^3,
+\end{equation}
+  with $R=\SI{3.8}{m}$ and $\Omega R=\SI{218.9}{m/s}$. This is consistent with the data: hover at $C_T=0.0125$ requires $\theta_0\approx4.6^\circ$ and \SI{625}{kW} per rotor.
+  \item $T$ acts along $+\mathbf s$. $H_x$ acts in the disc plane along $\mathbf h=(-\sin\thn,-\cos\thn)$, i.e.\ aft in helicopter mode and up in airplane mode, as in Fig.~3.
+  \item Negative $\alpha_r$ is obtained by axisymmetry ($C_T,C_Q$ even, $C_{Hx}$ odd).
+  \item The table is interpolated linearly and extrapolated linearly above \SI{100}{m/s} ($\mu>0.457$).
+  \item The rotors counter-rotate, so their torques cancel. With $e=0$ no hub moment is transmitted.
+\end{itemize}
+
+\paragraph{Airframe aerodynamics.}
+\begin{itemize}
+  \item Lift is perpendicular and drag parallel to $V_\infty$. The tail force is not rotated by the downwash, and the tail sees the free-stream dynamic pressure.
+  \item The wing-body moment uses $\bar c=S/b=\SI{1.60}{m}$.
+  \item For negative incidence, $C_L=C_{L0}+\operatorname{sign}(\alpha)\,[g(|\alpha|)-C_{L0}]$, with $g$ given by Eq.~(1). For the tail ($C_{L0}=0$) this is the required odd symmetry.
+  \item The lift slopes are $C_{L,\alpha}=4.74$\,rad$^{-1}$ (wing-body, $AR=6.12$) and $3.90$\,rad$^{-1}$ (tail, $AR=3.27$).
+\end{itemize}
+
+\section{Part 1: Trim}
+
+\subsection{Free-body diagram}
+
+Figure~\ref{fig:fbd} shows all forces acting on the aircraft in the longitudinal plane:
+\begin{itemize}
+  \item the wing-body lift and drag at its neutral point, plus the pitching moment $\tfrac12\rho V^2S\bar c\,C_{m_{00}}$;
+  \item the stabilator lift and drag at $l_t$, with $\alpha_t=\alpha-\epsilon+\delta_e$;
+  \item the drag of the two nacelles, applied at the nacelle CG along $V_\infty$;
+  \item the thrust $2T$ and hub force $2H_x$ at the hubs. $H_x$ includes the cyclic contribution derived in Section~\ref{sec:cyclic}.
+  \item the weights of the airframe and of the nacelles at their respective CGs.
+\end{itemize}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_fbd.png}
+  \caption{Longitudinal free-body diagram (example state $\thn=60^\circ$, $\alpha=8^\circ$; forward is to the left).}
+  \label{fig:fbd}
+\end{figure}
+
+\subsection{Hover trim without cyclic}
+
+In hover the aerodynamic surfaces produce no force, the tabulated hub force vanishes ($C_{Hx}=0$ at $V=0$), and without cyclic the stabilator has no effect at all.
+The only force besides the weight is then $2T$ along the shaft, so equilibrium requires two conditions.
+\begin{enumerate}
+  \item \textbf{Force balance:} the shaft must be vertical and the thrust must equal the weight,
+  \begin{equation}
+    \alpha+\thn=90^\circ,\qquad 2T=W .
+  \end{equation}
+  \item \textbf{Moment balance:} the thrust line must pass through the CG. The nacelle CG lies on the shaft axis, so this is equivalent to requiring that the \emph{airframe CG lies on the shaft axis}. That axis passes through the tilt shaft, which gives
+  \begin{equation}
+    \tan\thn=\frac{-z_c}{\,l_{cg}-l_{nac}\,}.
+  \end{equation}
+\end{enumerate}
+The trim inputs follow from these conditions.
+\begin{itemize}
+  \item With $l_{cg}=\SI{0.16}{m}$, the airframe CG is \SI{0.08}{m} ahead of and \SI{0.4}{m} below the tilt shaft. This gives $\thn=180^\circ-\arctan(0.4/0.08)=101.3^\circ$ and a nose-down attitude $\alpha=-11.3^\circ$. Since $\thn$ is outside the 0--90$^\circ$ range, the XV-15 \emph{cannot} hover at its nominal CG without cyclic. This is why the mixing law gives the cyclic full authority at low speed.
+  \item With the nacelles vertical and a level fuselage, the condition becomes $l_{cg}=l_{nac}=\SI{0.24}{m}$: the airframe CG must be directly below the tilt shaft.
+  \item In both cases $C_T=W/(2\rho A(\Omega R)^2)=0.01253$, which the rotor data meets at $\theta_0=4.56^\circ$ ($P/P_{max}=0.54$). The stabilator deflection is arbitrary.
+\end{itemize}
+
+\subsection{First-order effect of the cyclic}\label{sec:cyclic}
+
+For a gimballed rotor modelled as articulated with zero hinge offset, the response to cyclic pitch follows the feathering--flapping equivalence.
+\begin{itemize}
+  \item The blades respond to the pitch measured with respect to the no-feathering plane.
+  \item A longitudinal cyclic $\ts$ tilts that plane relative to the shaft by $\ts$, and the tip-path plane follows: $\Delta\beta_{1c}=-\ts$. This is exact in hover and holds to first order in forward flight.
+  \item With $e=0$ no hub moment is transmitted, and the rotor force remains, to first order, normal to the tip-path plane.
+\end{itemize}
+Rotating a force of magnitude $T$ by the small angle $\ts$ gives
+\begin{equation}
+  \Delta T=T(\cos\ts-1)=\mathcal O(\ts^2)\approx0,\qquad \Delta H_x=T\sin\ts\approx T\ts
+\end{equation}
+\begin{equation}
+  \Longrightarrow\quad\boxed{\Delta C_{Hx}=C_T\,\ts,\qquad \Delta C_T=0,}
+\end{equation}
+and $C_Q$ is unchanged to first order.
+The cyclic therefore acts on the aircraft through the moment of $2\Delta H_x$ about the CG, whose lever arm is essentially the hub height above the CG.
+
+The signs of stabilator and cyclic agree:
+\begin{itemize}
+  \item a positive $\delta_e$ increases the tail lift and pitches the nose down;
+  \item through the mixing law ($k_c<0$) it gives $\ts<0$, i.e.\ a forward tilt of the rotor force at a hub located above the CG, which also pitches the nose down.
+\end{itemize}
+
+\subsection{Non-dimensional trim equations}
+
+Forces are scaled by $\rho A(\Omega R)^2$ and moments by $\rho A(\Omega R)^2R$, with the notation
+\[
+\mu=\frac{V}{\Omega R},\qquad \hat q=\tfrac12\mu^2,\qquad \hat{\mathbf r}=\frac{\mathbf r}{R},\qquad C_W=\frac{W}{\rho A(\Omega R)^2}=0.02506 .
+\]
+In level flight the pitch attitude equals the angle of attack ($\theta=\alpha$).
+For given $(\mu,\thn)$ the unknowns are $(\alpha,\delta_e,\theta_0)$, and they must satisfy
+\begin{align}
+C_X &= 2\left[C_T\cos\thn - C_H\sin\thn\right] \nonumber\\
+ &\quad + \hat q\Big[\tfrac{S}{A}\big(C_{L_{wb}}\sin\alpha - C_{D_{wb}}\cos\alpha\big)
+ + \tfrac{S_t}{A}\big(C_{L_t}\sin\alpha - C_{D_t}\cos\alpha\big) \nonumber\\
+ &\quad - 2\tfrac{S_n}{A}C_{D_n}\cos\alpha\Big] - C_W\sin\alpha = 0,\\
+-C_Z &= 2\left[C_T\sin\thn + C_H\cos\thn\right] \nonumber\\
+ &\quad + \hat q\Big[\tfrac{S}{A}\big(C_{L_{wb}}\cos\alpha + C_{D_{wb}}\sin\alpha\big)
+ + \tfrac{S_t}{A}\big(C_{L_t}\cos\alpha + C_{D_t}\sin\alpha\big) \nonumber\\
+ &\quad + 2\tfrac{S_n}{A}C_{D_n}\sin\alpha\Big] - C_W\cos\alpha = 0,\\
+C_M &= \sum_i\big(\hat z_i\,C_{X,i}-\hat x_i\,C_{Z,i}\big) + \hat q\,\frac{S\bar c}{AR}\,C_{m_{00}} = 0 .
+\end{align}
+The sum in $C_M$ runs over:
+\begin{itemize}
+  \item the wing-body force, applied at $l_{wb}$;
+  \item the tail force, applied at $l_t$;
+  \item the nacelle drag, applied at the nacelle CG;
+  \item the rotor force, applied at the hub.
+\end{itemize}
+All positions are measured from the $\thn$-dependent total CG.
+The closure relations are
+\begin{gather}
+C_H=C_{Hx}(\theta_0,\mu,\alpha_r)+C_T\,\ts,\qquad C_T=C_T(\theta_0,\mu,\alpha_r),\qquad \alpha_r=\alpha+\thn,\\
+\ts=k_c\max\!\left(0,1-\frac{\mu\Omega R}{V_c}\right)\delta_e,\qquad
+\alpha_t=\alpha\Big(1-\frac{d\epsilon}{d\alpha}\Big)-\epsilon_0+\delta_e,\qquad
+C_{D_n}=C_{D_n}(\alpha_r),
+\end{gather}
+subject to $-20^\circ\le\delta_e\le10^\circ$ and $0\le\theta_0\le28^\circ$ (range of the rotor data).
+
+\subsection{Trim maps}
+
+\paragraph{Numerical method.}
+\begin{itemize}
+  \item The $3\times3$ system is solved with \texttt{scipy.optimize.least\_squares}, which handles the box constraints on the controls and returns the best compromise where no trim exists.
+  \item The grid has 26 values of $\mu\in[0,0.5]$ and 37 values of $\thn\in[0,90^\circ]$.
+  \item Continuation is used in $\mu$ and in $\thn$, with several restarts.
+  \item A point is considered trimmed when every residual is below $10^{-4}C_W$.
+  \item The fuselage attitude is limited to $|\alpha|\le30^\circ$, and $|\alpha_r|\le95^\circ$ keeps the rotor inside its data.
+\end{itemize}
+The results are shown in Fig.~\ref{fig:trim}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_trim_variables.png}
+  \caption{Trim variables as a function of $\mu$ and $\thn$. Hatched: no trim within the control, attitude and data limits.}
+  \label{fig:trim}
+\end{figure}
+
+\paragraph{Trim envelope.}
+The untrimmable regions leave a diagonal \emph{conversion corridor} (Table~\ref{tab:env}).
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcccccc}
+    \toprule
+    $\thn$ & $0^\circ$ & $20^\circ$ & $40^\circ$ & $60^\circ$ & $80^\circ$ & $90^\circ$\\
+    \midrule
+    trimmable $\mu$ & 0.32--0.50 & 0.30--0.50 & 0.16--0.50 & 0--0.42 & 0--0.22 & 0--0.18\\
+    \bottomrule
+  \end{tabular}
+  \caption{Trimmable advance ratios for selected nacelle angles.}
+  \label{tab:env}
+\end{table}
+
+\begin{itemize}
+  \item \emph{Low speed, nacelles forward (lower left).} The thrust is mostly horizontal and the wing cannot carry the weight.
+  \begin{itemize}
+    \item The fuselage pitches up to the attitude limit and the wing stalls.
+    \item In airplane mode trim requires $\mu\ge0.32$ ($V\approx\SI{70}{m/s}$). This is close to the wing-body stall speed $\sqrt{2W/(\rho SC_{L_{max}})}\approx\SI{76}{m/s}$, slightly reduced by the lift component of the thrust.
+    \item In hover any $\thn$ between ${\approx}55^\circ$ and $90^\circ$ can be trimmed, by pitching the fuselage so that the shaft stays nearly vertical ($\alpha\approx90^\circ-\thn$).
+  \end{itemize}
+  \item \emph{High speed, nacelles up (upper right).} The rotor works edgewise and must be tilted forward to propel the aircraft, so the fuselage pitches nose-down.
+  \begin{itemize}
+    \item The growing hub force, acting on a hub high above the CG, requires more and more nose-down stabilator.
+    \item Trim is lost when $\delta_e$ saturates at $+10^\circ$. Helicopter mode is limited to $\mu\approx0.18$ ($V\approx\SI{40}{m/s}$).
+  \end{itemize}
+  \item \emph{Isolated hole} ($\mu\approx0.21$, $\thn\approx62^\circ$). The wing carries most of the weight and the rotor would need $\theta_0<0$. This is a limit of the data range, not a physical one.
+\end{itemize}
+
+\paragraph{Trim variables.}
+\begin{itemize}
+  \item \textbf{Angle of attack $\alpha$.} At low speed it increases as the nacelles are lowered, because the fuselage must bring the shaft back towards the vertical. At high speed it decreases to 2--$8^\circ$, as the wing takes over the lift.
+  \item \textbf{Stabilator $\delta_e$.} It is close to zero in hover, where only its cyclic part acts. It becomes strongly negative (nose-up, down to $-19^\circ$) along the low-speed edge of the corridor, where the wing is near stall. It becomes positive (nose-down) at high speed with the nacelles up.
+  \item \textbf{Cyclic $\ts$.} It is non-zero only below $V_c=\SI{50}{m/s}$ ($\mu<0.23$), as imposed by the mixing law, and reaches about $8^\circ$.
+  \item \textbf{Collective $\theta_0$.}
+  \begin{itemize}
+    \item It is about $4.5^\circ$ in hover.
+    \item It drops to 0--$2^\circ$ around $\mu\approx0.15$--$0.25$ with $\thn\approx50$--$70^\circ$. There the wing unloads the rotor, which also benefits from translational lift.
+    \item In airplane mode it rises steeply, to 20--$27^\circ$ at $\mu=0.5$. Like a propeller, the blade pitch must follow the inflow angle $V/\Omega r$.
+  \end{itemize}
+\end{itemize}
+At every advance ratio a range of trimmable nacelle angles exists. A quasi-static conversion from helicopter to airplane mode is therefore possible.
+
+\subsection{Required versus available power}
+
+The power required by each rotor, $P=\Omega Q$, is compared with the maximum power of one engine, $P_{max}=\SI{1160}{kW}$ (Figs.~\ref{fig:power} and~\ref{fig:minpower}). The cyclic does not change $C_Q$ to first order.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.62\linewidth]{fig_power_ratio.png}
+  \caption{Ratio of required to available power over the trim map, with the minimum-power nacelle schedule.}
+  \label{fig:power}
+\end{figure}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.62\linewidth]{fig_min_power.png}
+  \caption{Minimum required power over $\thn$, compared with fixed helicopter and airplane modes.}
+  \label{fig:minpower}
+\end{figure}
+
+\begin{itemize}
+  \item Over the whole trimmable domain $0.19\le P/P_{max}\le0.68$. In level flight at MTOW the aircraft is never power-limited: the envelope is set by aerodynamics and control authority.
+  \item The power is highest in hover (0.54) and in fast edgewise flight (up to 0.68).
+  \item It is lowest (${\approx}0.19$) around $\mu\approx0.3$ ($V\approx\SI{65}{m/s}$) with $\thn\approx30$--$40^\circ$. There the wing carries most of the weight and the rotors act as efficient propellers.
+  \item The minimum-power schedule keeps $\thn\approx70^\circ$ up to $\mu=0.1$, goes through 75--$55^\circ$ for $\mu=0.15$--$0.25$ and 30--$40^\circ$ for $\mu=0.28$--$0.4$, and reaches airplane mode beyond. The valley is very flat in $\thn$, which explains the jumps of the optimum between neighbouring grid values.
+\end{itemize}
+
+From a power standpoint the slow transition can be flown at minimum power, since a margin of at least 46\% remains everywhere.
+Flying exactly on the minimum-power schedule is however not safe.
+\begin{itemize}
+  \item For $0.2\lesssim\mu\lesssim0.3$ the optimum lies against the low-speed trim boundary. There $\alpha\approx11$--$16^\circ$, the wing is in the saturated part of its polar ($C_{L_{max}}$ at $18^\circ$), and the stabilator is already at $-5$ to $-9^\circ$.
+  \item A gust or a small loss of speed would then stall the wing, with little pitch authority left to recover.
+  \item Because the power valley is flat, keeping the nacelles 10--$15^\circ$ higher than the optimum costs only a few percent of power, while preserving stall and control margins.
+\end{itemize}
+
+\paragraph{Limitations.} The analysis neglects:
+\begin{itemize}
+  \item rotor--wing interaction: the hover download would add about 10\% power, and the slipstream would delay wing stall;
+  \item second-order cyclic effects;
+  \item the uncertainty of the extrapolated rotor data for $\mu>0.457$.
+\end{itemize}
+
+% ---------------------------------------------------------------- Part 2 and Part 3 to be added here
+
+\end{document}
