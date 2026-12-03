@@ -264,6 +264,253 @@ Flying exactly on the minimum-power schedule is however not safe.
   \item the uncertainty of the extrapolated rotor data for $\mu>0.457$.
 \end{itemize}
 
-% ---------------------------------------------------------------- Part 2 and Part 3 to be added here
+\clearpage
+\section{Part 2: Aircraft natural modes}
+
+The code is in \texttt{stability.py} and \texttt{plot\_stability.py}.
+Along the conversion the nacelle angle follows the prescribed schedule
+\begin{equation}
+  \thn(V)=\frac{\pi}{2}\,\mathrm{clip}\!\left(\frac{V_{out}-V}{V_{out}-V_{in}},0,1\right),\qquad V_{in}=\SI{35}{m/s},\ V_{out}=\SI{90}{m/s}.
+\end{equation}
+At each speed the level-flight trim $(\alpha_0,\delta_{e0},\theta_{00})$ is computed with the Part~1 solver; the schedule stays inside the trim envelope from 5 to \SI{95}{m/s}.
+The controls are then frozen and the aircraft is perturbed about that trim.
+
+\paragraph{Linearised equations.}
+Body axes are used, with trim velocity $u_0=V\cos\alpha_0$, $w_0=V\sin\alpha_0$ and pitch attitude $\theta_0=\alpha_0$ (level flight).
+The state is $\mathbf x=[\Delta u,\Delta w,q,\Delta\theta]^T$ and the equations are
+\begin{align}
+  m\,\Delta\dot u &= X_u\Delta u+X_w\Delta w+(X_q-mw_0)\,q-mg\cos\theta_0\,\Delta\theta,\\
+  (m-Z_{\dot w})\,\Delta\dot w &= Z_u\Delta u+Z_w\Delta w+(Z_q+mu_0)\,q-mg\sin\theta_0\,\Delta\theta,\\
+  I_{yy}\,\dot q-M_{\dot w}\,\Delta\dot w &= M_u\Delta u+M_w\Delta w+M_q\,q,\\
+  \Delta\dot\theta &= q,
+\end{align}
+which is put in the form $\dot{\mathbf x}=\mathbf A\mathbf x$.
+\begin{itemize}
+  \item $I_{yy}$ is interpolated linearly between $I_{yy_a}$ and $I_{yy_h}$ with $\thn$.
+  \item The derivatives with respect to $u$, $w$ and the airframe part of $q$ (tail rate term $q\,l_t/V$ in $\alpha_t$) are computed by central finite differences of the full nonlinear model of Part~1.
+  \item The rotor $q$-derivatives use the analytical expressions of Section~\ref{sec:rotq}.
+  \item $Z_{\dot w}$ and $M_{\dot w}=l_tZ_{\dot w}$ represent the downwash lag at the tail: $\Delta\alpha_t=\frac{d\epsilon}{d\alpha}\frac{l_t}{V}\dot\alpha$, which gives $Z_{\dot w}=-\tfrac12\rho S_t\,a_t\frac{d\epsilon}{d\alpha}l_t$, with $a_t$ the local slope of the tail polar.
+\end{itemize}
+
+\paragraph{Mode properties.}
+For an eigenvalue $\lambda=n\pm i\omega$ the period is $T=2\pi/\omega$ and the time to half amplitude is $T_{1/2}=\ln2/|n|$ (time to double amplitude, $T_2$, when $n>0$).
+
+\subsection{Decoupling of longitudinal and lateral dynamics}
+
+The longitudinal/lateral decoupling used for airplanes also holds for the XV-15 in forward flight:
+\begin{itemize}
+  \item \textbf{Symmetry of the trim.} The aircraft is symmetric with respect to its $x$--$z$ plane and the trim is symmetric (wings level, no sideslip, both nacelles at the same angle, same collective). The longitudinal variables $(u,w,q,\theta)$ therefore produce no side force, rolling or yawing moment to first order, and lateral perturbations produce no change in $X$, $Z$, $M$ to first order (they are even in $\beta$, $p$, $r$).
+  \item \textbf{Counter-rotating rotors.} This is the key difference with a single-rotor helicopter, where the rotor couples the axes strongly. On the XV-15:
+  \begin{itemize}
+    \item the two rotor torques cancel;
+    \item the gyroscopic moments cancel;
+    \item the lateral flapping produced by forward speed or by a pitch rate is equal and opposite on the two rotors.
+  \end{itemize}
+  The cross-coupling terms (e.g.\ $q\to$ roll, $u\to$ side force) cancel between the two sides.
+  \item \textbf{Small perturbations.} As for any airplane, coupling would reappear only at second order (large angles, asymmetric conditions such as one-engine-inoperative or sideslip during conversion).
+\end{itemize}
+
+\subsection{Airframe-only modes at \SI{95}{m/s}}
+
+At \SI{95}{m/s} the aircraft is in airplane mode ($\thn=0$).
+The trim is $\alpha_0=7.21^\circ$, $\delta_e=-4.09^\circ$, $\theta_0=21.95^\circ$.
+The rotor contributions are removed from all derivatives, but the trim itself still includes the rotors, since they provide the thrust.
+The derivatives in SI units, with $I_{yy}=\SI{17900}{kg\,m^2}$, are
+\[
+\begin{array}{lll}
+X_u=-117, & X_w=1007, & X_q=957,\\
+Z_u=-610, & Z_w=-5280, & Z_q=-7152,\\
+M_u=620, & M_w=-6636, & M_q=-48995,\\
+Z_{\dot w}=-15, & M_{\dot w}=-103,
+\end{array}
+\]
+and the state matrix is
+\[
+\mathbf A=\begin{bmatrix}
+-0.0173 & 0.1481 & -11.79 & -9.732\\
+-0.0896 & -0.7748 & 92.99 & -1.229\\
+0.0351 & -0.3662 & -3.274 & 0.0071\\
+0 & 0 & 1 & 0
+\end{bmatrix}.
+\]
+Its eigenvalues give the two classical modes of a conventional airplane (Table~\ref{tab:95}).
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcccccc}
+    \toprule
+    mode & $\lambda$ [1/s] & $\omega_n$ [rad/s] & $\zeta$ & $T$ [s] & $T_{1/2}$ [s]\\
+    \midrule
+    short period & $-2.023\pm5.735i$ & 6.08 & 0.333 & 1.10 & 0.34\\
+    phugoid & $-0.0098\pm0.1251i$ & 0.125 & 0.078 & 50.2 & 71.1\\
+    \bottomrule
+  \end{tabular}
+  \caption{Eigenvalues at \SI{95}{m/s} without rotor contributions.}
+  \label{tab:95}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Short period.} A fast, well-damped oscillation in $\alpha$ (i.e.\ $w$) and $q$ at almost constant speed. Its frequency is set by the static stability $M_w$ and its damping mainly by the tail $M_q$.
+  \item \textbf{Phugoid.} A slow, lightly damped exchange between kinetic and potential energy, in $u$ and $\theta$ at almost constant $\alpha$. Its period is close to Lanchester's estimate $\pi\sqrt2\,V/g=\SI{43}{s}$.
+\end{itemize}
+The aircraft alone therefore behaves like a conventional statically stable airplane.
+
+\subsection{Rotor derivatives with respect to $u$ and $w$}
+
+Each rotor produces $T$ along $\mathbf s$ and $H=H_x+T\ts$ along $\mathbf h$, applied at the hub $(x_h,z_h)$ relative to the CG, with
+\[
+\mathbf s=(\cos\thn,-\sin\thn),\qquad \mathbf h=(-\sin\thn,-\cos\thn).
+\]
+With the controls frozen, $T$ and $H$ depend on the state only through the airspeed $V$ and the rotor angle of attack $\alpha_r=\thn+\alpha$, where $V=\sqrt{u^2+w^2}$ and $\alpha=\arctan(w/u)$.
+At the trim point
+\begin{equation}
+  \frac{\partial V}{\partial u}=\cos\alpha_0,\quad \frac{\partial V}{\partial w}=\sin\alpha_0,\quad
+  \frac{\partial\alpha_r}{\partial u}=-\frac{\sin\alpha_0}{V},\quad \frac{\partial\alpha_r}{\partial w}=\frac{\cos\alpha_0}{V},
+\end{equation}
+so that
+\begin{equation}
+  T_u=T_V\cos\alpha_0-T_\alpha\frac{\sin\alpha_0}{V},\qquad
+  T_w=T_V\sin\alpha_0+T_\alpha\frac{\cos\alpha_0}{V},
+\end{equation}
+and similarly for $H_u$ and $H_w$.
+In terms of the tabulated coefficients, $T_V=\rho A\,\Omega R\,\partial C_T/\partial\mu$ and $T_\alpha=\rho A(\Omega R)^2\,\partial C_T/\partial\alpha_r$.
+For $V<V_c$, $H_V$ also contains the mixing-law term $T\,\partial\ts/\partial V=-T k_c\delta_e/V_c$.
+Summing over the two rotors gives
+\begin{equation}
+\boxed{
+\begin{aligned}
+  X^r_{u,w} &= 2\left(T_{u,w}\cos\thn-H_{u,w}\sin\thn\right),\\
+  Z^r_{u,w} &= -2\left(T_{u,w}\sin\thn+H_{u,w}\cos\thn\right),\\
+  M^r_{u,w} &= z_h\,X^r_{u,w}-x_h\,Z^r_{u,w}.
+\end{aligned}}
+\end{equation}
+These expressions were checked against finite differences of the rotor loads at 20, 60 and \SI{95}{m/s}; they agree to within \SI{0.1}{N}.
+
+The rotor derivatives have a clear physical meaning in the two limiting configurations.
+\begin{itemize}
+  \item \textbf{Helicopter mode} ($\thn=90^\circ$):
+  \begin{itemize}
+    \item $Z^r_w=-2T_w$ is the classical heave damping of a rotor, through the inflow change.
+    \item $M^r_u>0$ comes from the backward flapping of the disc with speed, i.e.\ the increase of $H$ with $u$ at a hub above the CG. This is the well-known \emph{speed instability} of the rotor (e.g.\ $M_u\approx\SI{765}{N\,s}$ at \SI{20}{m/s}).
+  \end{itemize}
+  \item \textbf{Airplane mode} ($\thn=0$):
+  \begin{itemize}
+    \item $X^r_u=2T_u$ is large and negative ($-2154$ at \SI{95}{m/s}, against $-117$ for the airframe). At fixed collective the propeller thrust drops sharply with speed.
+    \item $M^r_w=+1007$ is destabilising. The propeller normal force ($H$ grows with $\alpha_r$) acts ahead of the CG, the well-known destabilising effect of propellers ahead of the CG on tilt-rotors.
+  \end{itemize}
+\end{itemize}
+
+\subsection{Rotor derivatives with respect to $q$}\label{sec:rotq}
+
+The rotor is gimballed, i.e.\ articulated with $e=0$, so it transmits no hub moment and its force follows the tip-path plane.
+When the shaft rotates at a pitch rate $q$, the disc does not follow it instantly.
+The flapping equation of a zero-offset rotor with Lock number $\gamma$, in the shaft frame, gives a steady longitudinal lag of the tip-path plane behind the shaft:
+\begin{equation}
+  \Delta\beta_{1c}=-\frac{16}{\gamma}\frac{q}{\Omega}.
+\end{equation}
+The pitching rate is opposed by the aerodynamic moment on the blades.
+The gyroscopic term gives a lateral flapping $\beta_{1s}\propto q/\Omega$, which cancels between the two counter-rotating rotors.
+
+The shaft rotates towards $+\mathbf h$ for $q>0$. The lagging disc therefore tilts the rotor force towards $-\mathbf h$, exactly like a cyclic input $\ts=-16q/(\gamma\Omega)$ (Section~\ref{sec:cyclic}):
+\begin{equation}
+  \Delta H=-\frac{16}{\gamma\Omega}\,T\,q,\qquad \Delta T\approx0 .
+\end{equation}
+Summing over both rotors, with $k=32\,T/(\gamma\Omega)$:
+\begin{equation}
+\boxed{
+  X^r_q=k\sin\thn,\qquad Z^r_q=k\cos\thn,\qquad M^r_q=k\left(z_h\sin\thn-x_h\cos\thn\right).}
+\end{equation}
+Here $16/(\gamma\Omega)=\SI{0.073}{s}$.
+\begin{itemize}
+  \item In hover $k\approx\SI{4840}{N\,s}$ and the hub is \SI{2.57}{m} above the CG, so $M^r_q\approx\SI{-12400}{N\,m\,s}$. This is a strong pitch damping provided by the rotors alone, and it dominates at low speed where the tail is ineffective.
+  \item In airplane mode the hub is about \SI{2.2}{m} ahead of the CG, and $M^r_q=-k\,x_h<0$ is again damping.
+\end{itemize}
+The change of hub velocity due to $q$ (which would change $T$) is neglected, consistent with $T_q\approx0$.
+
+\subsection{Modes along the conversion}
+
+The eigenvalues are computed every \SI{2.5}{m/s} from 5 to \SI{95}{m/s} ($0.023\le\mu\le0.434$); they are shown in Fig.~\ref{fig:locus}.
+The mode properties are shown in Fig.~\ref{fig:modes} and the derivatives in Fig.~\ref{fig:derivs}.
+The modes were identified from their eigenvectors: the two eigenvalues with the most negative real part form the ``fast'' mode, and the two others the ``slow'' mode.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_root_locus.png}
+  \caption{Eigenvalues of $\mathbf A$ along the conversion schedule, coloured by flight speed (right: zoom on the slow mode).}
+  \label{fig:locus}
+\end{figure}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_mode_props.png}
+  \caption{Period and time to half amplitude (open circles: time to double, unstable) as a function of the advance ratio.}
+  \label{fig:modes}
+\end{figure}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_derivatives.png}
+  \caption{Dimensional stability derivatives (aircraft + rotors) along the schedule.}
+  \label{fig:derivs}
+\end{figure}
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{rrrll}
+    \toprule
+    $V$ [m/s] & $\mu$ & $\thn$ & fast mode & slow mode\\
+    \midrule
+    5 & 0.023 & $90^\circ$ & $-1.049$, $-0.224$ & $+0.118\pm0.534i$ ($T=11.8$\,s, $T_2=5.9$\,s)\\
+    30 & 0.137 & $90^\circ$ & $-0.99\pm1.38i$ ($T=4.6$\,s) & $-0.107\pm0.363i$ ($T=17.3$\,s, $T_{1/2}=6.5$\,s)\\
+    50 & 0.228 & $65^\circ$ & $-1.38\pm2.77i$ ($T=2.3$\,s) & $-0.020\pm0.137i$ ($T=46$\,s, $T_{1/2}=35$\,s)\\
+    70 & 0.320 & $33^\circ$ & $-1.62\pm4.11i$ ($T=1.5$\,s) & $-0.090\pm0.091i$ ($T=69$\,s, $T_{1/2}=7.7$\,s)\\
+    95 & 0.434 & $0^\circ$ & $-2.10\pm5.30i$ ($T=1.2$\,s) & $-0.222$, $-0.105$ ($T_{1/2}=3.1$, 6.6\,s)\\
+    \bottomrule
+  \end{tabular}
+  \caption{Eigenvalues (1/s) at selected speeds along the conversion schedule.}
+  \label{tab:modes}
+\end{table}
+
+\paragraph{Low speed (helicopter mode, $V\lesssim\SI{15}{m/s}$).}
+The dynamics are those of a hovering helicopter:
+\begin{itemize}
+  \item \textbf{Pitch--surge subsidence} ($\lambda\approx-1.05$): a fast, aperiodic decay of $q$ and $u$, governed by the rotor pitch damping $M_q^r$.
+  \item \textbf{Heave subsidence} ($\lambda\approx Z_w/m\approx-0.22$): a nearly pure, aperiodic vertical-velocity mode governed by the rotor inflow damping.
+  \item \textbf{Unstable oscillation} ($+0.118\pm0.534i$, $T\approx12$\,s, amplitude doubling in 6\,s). It couples $u$ and $\theta$ and is the classic hover oscillation of helicopters. A forward speed perturbation flaps the disc back ($M_u>0$, speed instability). The aircraft pitches up, the thrust tilts back and decelerates it, the speed reverses, and the cycle grows because the pitch damping is not sufficient to stop it.
+\end{itemize}
+The oscillation must be stabilised by the pilot or the flight-control system; unaided, a small disturbance would diverge within a few seconds.
+It becomes stable at $V\approx\SI{14}{m/s}$ ($\mu\approx0.06$), as forward speed adds damping (growing $X_u$, $Z_w$ and tail contribution to $M_q$).
+
+\paragraph{Transition ($\SI{15}{m/s}\lesssim V\lesssim\SI{80}{m/s}$).}
+\begin{itemize}
+  \item \textbf{Short period.} At $V\approx\SI{15}{m/s}$ the two subsidences merge into an oscillatory mode, which becomes the airplane short period. Its frequency increases steadily with speed: the period goes from 9\,s at \SI{20}{m/s} to 1.5\,s at \SI{70}{m/s}, and $T_{1/2}$ from ${\approx}1$\,s to 0.4\,s. This follows the growth of the aerodynamic $M_w$ and $M_q$ with dynamic pressure.
+  \item \textbf{Phugoid.} The hover oscillation turns into a phugoid, whose period lengthens with speed (17\,s at \SI{30}{m/s}, 46\,s at \SI{50}{m/s}).
+  \item \textbf{Weakly damped region.} Its damping is lowest around $V\approx47$--\SI{50}{m/s} ($\mu\approx0.22$, $\thn\approx65^\circ$; $T_{1/2}\approx35$\,s). There the cyclic is phased out ($V=V_c$), the total $X_u$ is least negative, and the wing has not yet taken over. This mid-conversion region is the one where the aircraft is closest to neutral stability.
+\end{itemize}
+
+\paragraph{High speed (airplane mode, $V\gtrsim\SI{80}{m/s}$).}
+\begin{itemize}
+  \item \textbf{Short period.} The short period is similar to the airframe-only one ($T=1.2$\,s, $T_{1/2}=0.33$\,s at \SI{95}{m/s}). Its frequency is slightly lower because of the destabilising propeller $M_w^r$, but it is well damped thanks to $M_q^r$.
+  \item \textbf{Phugoid.} The phugoid is profoundly modified: it splits into two real, stable roots ($T_{1/2}=3$ and 7\,s). The cause is the large propeller $X_u$ at fixed collective, about 20 times the airframe drag derivative. Any speed change is immediately corrected by a large change in thrust, so the energy exchange of the phugoid is replaced by two speed/attitude subsidences.
+\end{itemize}
+This is a major difference with a conventional jet airplane: the large rotors behave as strongly speed-stabilising propellers.
+In practice the XV-15's governor varies the collective to hold rotor speed, which reduces this effect and would bring back a lightly damped phugoid.
+
+\paragraph{Summary.}
+\begin{itemize}
+  \item At low speed the aircraft is dynamically unstable (helicopter oscillation) and needs active stabilisation.
+  \item During the conversion it has a lightly damped long-period mode.
+  \item In airplane mode it has a well-damped short period and a heavily damped (non-oscillatory) phugoid.
+  \item The fast mode is always stable.
+  \item The rotors dominate the damping at low speed ($M_q^r$) and the speed stability at high speed ($X_u^r$). They also add the destabilising contributions $M_u^r$ (hover) and $M_w^r$ (airplane mode).
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item The controls are frozen. In particular, the collective is fixed rather than governed for constant rotor speed.
+  \item The flapping dynamics are quasi-static: the disc lag is assumed to be reached instantly.
+  \item The kinematic hub-velocity effect of $q$ is neglected.
+  \item The derivatives come from a linearly interpolated table, which causes the small kinks visible in $X_w$ and $Z_w$.
+\end{itemize}
+
+% ---------------------------------------------------------------- Part 3 to be added here
 
 \end{document}

@@ -166,4 +166,5 @@ def loads(u, w, q, th_n, theta0, de):
     M = (moment(pos["wb"], F_wb) + qd * S * cbar * Cm00 + moment(pos["t"], F_t)
          + moment(pos["nac"], F_n) + moment(pos["hub"], F_r))
     return {"X": F[0], "Z": F[1], "M": M, "P": CQ * P_ref, "CT": CT, "CH": CH,
+            "Xr": F_r[0], "Zr": F_r[1], "Mr": moment(pos["hub"], F_r),
             "CQ": CQ, "alpha_t": al_t, "alpha_r": al_r}
