@@ -88,13 +88,13 @@ def CD_nac(an):
 
 
 # ------------------------------------------------------------------------ rotor
-def _load_rotor():
+def _load_rotor(method="linear"):
     df = pd.read_csv(HERE / "xv15_hub_loads_dimensionless.csv")
     axes = [np.unique(df[c].round(6)) for c in ("theta0_deg", "V_mps", "shaft_pitch_deg")]
     df = df.sort_values(["theta0_deg", "V_mps", "shaft_pitch_deg"])
     shape = tuple(len(a) for a in axes)
     return {c: RegularGridInterpolator(axes, df[c].to_numpy().reshape(shape),
-                                       bounds_error=False, fill_value=None)  # linear extrapolation
+                                       method=method, bounds_error=False, fill_value=None)  # extrapolates
             for c in ("CT", "CHx", "CQ")}
 
 

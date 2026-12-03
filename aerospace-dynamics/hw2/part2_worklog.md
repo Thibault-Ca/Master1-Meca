@@ -223,6 +223,5 @@ table; this is noted as a limitation in the report.
 
 ## Not done / not verified
 
-* Part 3 (bonus time responses) is not done yet.
-* There is no sensitivity study on the finite-difference step or the interpolation method.
+* Part 3 and the sensitivity study were done afterwards: see `part3_worklog.md`.
 * The modes were identified from eigenvectors at 4 speeds only; the grouping rule is assumed in between.

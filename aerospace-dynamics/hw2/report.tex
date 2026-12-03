@@ -511,6 +511,137 @@ In practice the XV-15's governor varies the collective to hold rotor speed, whic
   \item The derivatives come from a linearly interpolated table, which causes the small kinks visible in $X_w$ and $Z_w$.
 \end{itemize}
 
-% ---------------------------------------------------------------- Part 3 to be added here
+\subsection{Sensitivity of the derivatives to the numerical choices}
+
+The derivatives depend on two numerical choices: the finite-difference steps and the interpolation of the rotor table (\texttt{sensitivity.py}).
+Both were varied at 5, 30, 60 and \SI{95}{m/s}:
+\begin{itemize}
+  \item the steps, from $(h,h_q)=(0.1\,\mathrm{m/s},0.005\,\mathrm{rad/s})$ to $(2\,\mathrm{m/s},0.1\,\mathrm{rad/s})$, around the reference $(0.5,0.02)$;
+  \item the rotor table interpolation, linear (reference) versus cubic. With the cubic table, the trims are recomputed as well.
+\end{itemize}
+Table~\ref{tab:sens} gives the largest change of any eigenvalue.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcccc}
+    \toprule
+    variation & 5 m/s & 30 m/s & 60 m/s & 95 m/s\\
+    \midrule
+    $h=0.1$, $h_q=0.005$ & 0.008 & 0.0002 & $<10^{-4}$ & $<10^{-4}$\\
+    $h=0.25$, $h_q=0.01$ & 0.003 & 0.0001 & $<10^{-4}$ & $<10^{-4}$\\
+    $h=1$, $h_q=0.05$ & 0.001 & 0.0005 & 0.001 & 0.0001\\
+    $h=2$, $h_q=0.1$ & 0.018 & 0.0008 & 0.031 & 0.003\\
+    cubic interpolation & 0.007 & 0.009 & 0.076 & 0.012\\
+    \bottomrule
+  \end{tabular}
+  \caption{Largest change $\max|\Delta\lambda|$ (1/s) of the eigenvalues with respect to the reference computation.}
+  \label{tab:sens}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Steps between 0.1 and \SI{1}{m/s}.} The eigenvalues are converged to better than 0.01\,s$^{-1}$.
+  \item \textbf{Largest step ($h=\SI{2}{m/s}$).} It is too coarse at \SI{5}{m/s}: a \SI{2}{m/s} perturbation in $w$ changes $\alpha$ by $22^\circ$. Even so, the eigenvalues move by less than 0.02.
+  \item \textbf{Large relative changes} affect only derivatives that are close to zero and play no role in the dynamics:
+  \begin{itemize}
+    \item $X_w$ and $M_w$ in hover change by up to 38\%, but $X_w\approx-67$ next to $Z_w=-1389$, and $M_w\approx-250$ next to $M_q=-14\,900$;
+    \item $Z_u$ at \SI{60}{m/s} changes from $+3$ to $-18$ with cubic interpolation, next to $Z_w=-4542$.
+  \end{itemize}
+  \item \textbf{Interpolation method.} It has the largest effect, at most 0.08\,s$^{-1}$ on the short period at \SI{60}{m/s}, i.e.\ about 2\%. It changes neither the mode types nor the stability of any mode.
+\end{itemize}
+The conclusions of this part are therefore robust to the numerical choices.
+The remaining uncertainty is dominated by the coarseness of the experimental rotor table (steps of \SI{5}{m/s} and $15^\circ$), not by the finite differences.
+
+\clearpage
+\section{Part 3 (bonus): time response}
+
+The code is in \texttt{response.py}.
+
+\paragraph{Control matrix.}
+With the control vector $\mathbf c=[\delta_e,\theta_0,\thn]^T$, the linearised system becomes $\dot{\mathbf x}=\mathbf A\mathbf x+\mathbf B\mathbf c$, with
+\begin{equation}
+  \mathbf B=\mathbf E^{-1}\begin{bmatrix}X_{\delta_e}&X_{\theta_0}&X_{\thn}\\Z_{\delta_e}&Z_{\theta_0}&Z_{\thn}\\M_{\delta_e}&M_{\theta_0}&M_{\thn}\\0&0&0\end{bmatrix},
+\end{equation}
+where $\mathbf E$ is the mass matrix of Part~2 (including $Z_{\dot w}$, $M_{\dot w}$).
+The control derivatives are computed by central finite differences of the nonlinear loads at the trim.
+\begin{itemize}
+  \item $X_{\delta_e}$, $Z_{\delta_e}$, $M_{\delta_e}$ include both the stabilator and the cyclic through the mixing law. Below $V_c$ the cyclic part dominates.
+  \item A nacelle step rotates the rotor force and moves the hub, the nacelle CG and the total CG; all these effects are included.
+  \item The change of $I_{yy}$ and the inertial reaction of the moving nacelles are neglected.
+\end{itemize}
+
+\paragraph{Simulation.}
+The system is integrated with \texttt{solve\_ivp} from zero initial perturbation, for steps of
+\begin{itemize}
+  \item $\delta_e=-1^\circ$ (stick aft, nose-up command);
+  \item $\theta_0=+1^\circ$;
+  \item $\thn=+5^\circ$ (nacelles tilted aft/up). This sign is used at all speeds because it is the one that is feasible at \SI{95}{m/s}, where $\thn=0$. The XV-15 nacelles can tilt to $95^\circ$, so it is also feasible in hover.
+\end{itemize}
+The outputs are $\Delta u$, $\Delta\alpha=(u_0\Delta w-w_0\Delta u)/V^2$, $q$, $\Delta\theta$ and $\Delta\gamma=\Delta\theta-\Delta\alpha$, shown in Figs.~\ref{fig:stepde}--\ref{fig:steptn}.
+When $\mathbf A$ is stable, the dotted line is the linear steady state $-\mathbf A^{-1}\mathbf B\mathbf c$. As a check, the integration converges to it at \SI{95}{m/s}.
+Being linear, all responses scale with the step amplitude. Values of tens of degrees only indicate the trend, since the linear model is no longer valid there.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{fig_step_de.png}
+  \caption{Response to a step $\delta_e=-1^\circ$ at 5, 60 and \SI{95}{m/s}.}
+  \label{fig:stepde}
+\end{figure}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{fig_step_theta0.png}
+  \caption{Response to a step $\theta_0=+1^\circ$.}
+  \label{fig:stepth0}
+\end{figure}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{fig_step_theta_nac.png}
+  \caption{Response to a step $\thn=+5^\circ$.}
+  \label{fig:steptn}
+\end{figure}
+
+\subsection{Step in stabilator/longitudinal stick}
+
+\begin{itemize}
+  \item \textbf{\SI{5}{m/s}.} Through the mixing law, $\delta_e=-1^\circ$ gives a cyclic $\ts=+2.3^\circ$, which tilts the discs aft. The aircraft pitches nose-up ($q>0$) and decelerates. The initial response is the expected helicopter response to aft cyclic.
+  
+  Within one period, however, the unstable hover oscillation found in Part~2 takes over ($T\approx12$\,s, doubling in 6\,s): the speed and the attitude oscillate with growing amplitude. Without a pilot or a stability augmentation system, the aircraft cannot hold a new trim.
+  \item \textbf{60 and \SI{95}{m/s}.} The first second shows a classical airplane short-period response: $\alpha$ and $q$ overshoot and settle within about 2\,s at a higher $\alpha$ ($+0.9^\circ$).
+  \begin{itemize}
+    \item At \SI{60}{m/s} this is followed by the lightly damped phugoid ($T\approx45$\,s): the speed, $\theta$ and $\gamma$ oscillate for more than \SI{100}{s} around the new trim.
+    \item At \SI{95}{m/s} there is no phugoid oscillation. The speed decays monotonically to $\Delta u=\SI{-6.4}{m/s}$ in about \SI{30}{s}, as predicted by the two real slow roots.
+  \end{itemize}
+  \item \textbf{Comparison with a conventional airplane.} The steady climb angle is large ($\Delta\gamma=+12^\circ$ at \SI{95}{m/s}), unlike a jet airplane, where an elevator step at constant throttle mainly trades speed for $\alpha$ with a small change in $\gamma$. Here the propellers at fixed collective produce more thrust as the speed decreases ($X_u^r$), and this extra thrust is converted into climb.
+\end{itemize}
+
+\subsection{Step in collective}
+
+\begin{itemize}
+  \item \textbf{\SI{5}{m/s}.} The extra thrust is almost vertical, and the aircraft climbs.
+  \begin{itemize}
+    \item $\Delta\gamma$ increases rapidly following the heave subsidence ($T_{1/2}\approx3$\,s). At such a low speed a climb rate of 2--\SI{3}{m/s} is a very large $\gamma$, and the large negative $\Delta\alpha$ reflects the same geometric effect.
+    \item The collective barely excites pitch at first, but the unstable oscillation eventually appears in $u$ and $\theta$.
+    \item This is the helicopter response: collective controls the vertical speed.
+  \end{itemize}
+  \item \textbf{\SI{60}{m/s}.} The extra thrust has both vertical and horizontal components, and it excites the phugoid. The aircraft settles in a $6^\circ$ climb at a lower speed.
+  \item \textbf{\SI{95}{m/s}.} The collective acts as a throttle: the speed first increases by \SI{2.7}{m/s}, then the aircraft pitches up and settles in a $6^\circ$ climb at almost the trim speed ($\Delta u=+0.4$\,m/s, $\Delta\alpha\approx-0.2^\circ$).
+\end{itemize}
+The \SI{95}{m/s} case is the classical airplane result: in steady state, thrust controls the flight-path angle at nearly constant speed and $\alpha$.
+The difference is that a conventional airplane reaches this state through a lightly damped phugoid oscillation, whereas here the transition is aperiodic and takes about \SI{30}{s}.
+
+\subsection{Step in nacelle angle}
+
+\begin{itemize}
+  \item \textbf{\SI{5}{m/s}.} Tilting the nacelles aft tilts the thrust aft: the aircraft accelerates backwards ($\Delta u<0$). The moving CG and the tilted thrust also produce a pitching moment, so the unstable oscillation is excited again. The nacelle angle is thus a direct horizontal-force control, as on a helicopter with a tilting rotor mast, rather than a pitch control.
+  \item \textbf{\SI{60}{m/s}.} Tilting the nacelles aft converts propulsive force into lift. The aircraft decelerates ($\Delta u=\SI{-13}{m/s}$) and climbs ($\Delta\gamma=+9^\circ$), through a lightly damped phugoid. This is the decelerating, climbing tendency a pilot must counter with stick and collective during a reconversion.
+  \item \textbf{\SI{95}{m/s}.} The thrust tilted up, together with the increase of the rotor normal force, produces both a direct lift and a nose-up moment (the hub is ahead of the CG). The response resembles an elevator step: short-period transient, nose-up, then a monotonic speed decay and a climb.
+\end{itemize}
+The conventional airplane has no equivalent of this control. At high speed it acts like a combination of elevator and thrust vectoring.
+
+\paragraph{Summary.}
+\begin{itemize}
+  \item In helicopter mode every control input excites the unstable hover oscillation, so active stabilisation is required.
+  \item During the transition the responses are airplane-like but dominated by a lightly damped phugoid.
+  \item In airplane mode they resemble those of an airplane with a strongly speed-stable propulsion system. The short period is classical, the phugoid is replaced by aperiodic subsidences, and the stick and nacelle inputs produce large changes in flight-path angle because the thrust varies with speed at fixed collective.
+\end{itemize}
 
 \end{document}

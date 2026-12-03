@@ -66,9 +66,14 @@ def derivatives(V, xt, rotor=True, h=0.5, hq=0.02):
                 Xq=Fq[0], Zq=Fq[1], Mq=Fq[2], Zwd=Zwd, Mwd=Mwd, Iyy=Iyy, u0=u0, w0=w0, a0=al)
 
 
+def E_matrix(D):
+    M_ = m.M_tot
+    return np.array([[M_, 0, 0, 0], [0, M_ - D["Zwd"], 0, 0], [0, -D["Mwd"], D["Iyy"], 0], [0, 0, 0, 1]])
+
+
 def A_matrix(D):
     M_, g = m.M_tot, m.g
-    E = np.array([[M_, 0, 0, 0], [0, M_ - D["Zwd"], 0, 0], [0, -D["Mwd"], D["Iyy"], 0], [0, 0, 0, 1]])
+    E = E_matrix(D)
     K = np.array([
         [D["Xu"], D["Xw"], D["Xq"] - M_ * D["w0"], -M_ * g * np.cos(D["a0"])],
         [D["Zu"], D["Zw"], D["Zq"] + M_ * D["u0"], -M_ * g * np.sin(D["a0"])],
