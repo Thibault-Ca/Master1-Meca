@@ -1,0 +1,320 @@
+<meta charset="utf-8">
+<title>F135 Cycle Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Same visual system as the XV-15 explorer: one reading column, each question = short explanation, controls, then panels. */
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --ink: #17212c; --muted: #586574; --line: #d6dde6;
+  --accent: #1c5aa3; --hot: #c2410c; --cold: #2563a8; --fan: #2b7a52; --alt: #8a5a00;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1319; --panel: #151c25; --ink: #e5eaf0; --muted: #98a6b5; --line: #2a3542;
+  --accent: #6ba7ec; --hot: #f0884f; --cold: #6ba7ec; --fan: #5cc08a; --alt: #e0b252; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1319; --panel: #151c25; --ink: #e5eaf0; --muted: #98a6b5; --line: #2a3542;
+  --accent: #6ba7ec; --hot: #f0884f; --cold: #6ba7ec; --fan: #5cc08a; --alt: #e0b252; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); margin: 0; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: grid; gap: 40px; }
+h1, h2 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: .01em; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; }
+h2 { font-size: 1.55rem; }
+p { margin: 0; max-width: 70ch; }
+.eyebrow { font: 500 .74rem var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); }
+header, section, .intro { display: grid; gap: 10px; }
+section { gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; display: grid; gap: 10px; align-content: start; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: end; }
+.ctl { display: grid; gap: 2px; min-width: 0; }
+.ctl label { font: 500 .78rem var(--f-mono); color: var(--muted); letter-spacing: .04em; }
+.ctl output { font: 500 .95rem var(--f-mono); }
+input[type=range] { width: min(300px, 80vw); accent-color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: 500 .82rem var(--f-body); border: 0; background: transparent; color: var(--ink); padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.readouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 16px; }
+.ro { display: grid; border-top: 1px solid var(--line); padding-top: 6px; }
+.ro span { font: .76rem var(--f-mono); color: var(--muted); }
+.ro b { font: 500 1.1rem var(--f-mono); font-variant-numeric: tabular-nums; }
+.ro i { font: normal .74rem var(--f-mono); color: var(--muted); }
+.chart-title { font: 500 .78rem var(--f-mono); color: var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--f-mono); fill: var(--muted); font-size: 11px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: .78rem var(--f-mono); color: var(--muted); }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+.stack { display: flex; height: 26px; border-radius: 6px; overflow: hidden; font: 500 .78rem var(--f-mono); }
+.stack div { display: flex; align-items: center; padding: 0 8px; color: #fff; white-space: nowrap; overflow: hidden; }
+.charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.takeaways { display: grid; gap: 6px; padding-left: 1.1em; margin: 0; max-width: 74ch; }
+.note { border-left: 4px solid var(--accent); background: var(--bg); padding: 8px 12px; border-radius: 6px; font-size: .9rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">LMECA2550 · HW2 · F-35B / F135</div>
+    <h1>F135 Cycle Explorer</h1>
+    <p class="lede">The results of the homework drawn as the engine sees them. Afterburning turbojet with e<sub>c</sub> = e<sub>t</sub> = 0.9, π<sub>c</sub> = 25, T<sub>t4</sub> = 1800 K, T<sub>t7</sub> = 2200 K, and an ideal lift fan clutched to the shaft in hover. All numbers are computed live from the same formulas as <code>hw2_code.py</code> (fuel mass neglected, f ≪ 1).</p>
+  </header>
+
+  <!-- ================= Q1 ================= -->
+  <section aria-labelledby="q1h">
+    <div class="intro">
+      <div class="eyebrow">Question 1 · Hover (M₀ = 0, sea level)</div>
+      <h2 id="q1h">Where the turbine's work goes, and how much the aircraft can lift</h2>
+      <p>The turbine drives the compressor and, through the shaft, the lift fan. The fan needs 445 m/s of jet velocity (89 kN from 200 kg/s), so τ<sub>lf</sub> = 1.342. Taking that power out of the turbine lowers τ<sub>t</sub> to 0.606, and the core jet that remains provides the rest of the lift.</p>
+    </div>
+    <div class="panel">
+      <div class="chart-title">Engine stations in hover (stagnation temperature, pressure / P₀)</div>
+      <svg id="engine" viewBox="0 0 900 230" role="img" aria-label="Engine schematic with station values"></svg>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="chart-title">Turbine work per kg of core air (c<sub>p</sub>T₀ units)</div>
+        <div class="stack" id="workBar"></div>
+        <div class="chart-title">Vertical thrust in hover</div>
+        <div class="stack" id="thrustBar"></div>
+        <div class="readouts" id="q1ro"></div>
+      </div>
+      <div class="panel">
+        <div class="controls"><div class="ctl"><label for="mfan">Fan-face Mach M₁₂ (assumption)</label>
+          <input id="mfan" type="range" min="0.3" max="0.7" step="0.01" value="0.5"><output id="mfanOut"></output></div></div>
+        <svg id="fan" viewBox="0 0 420 200" role="img" aria-label="Lift fan diameter"></svg>
+        <p class="small">Lower fan-face Mach means slower air, so a larger face for the same 200 kg/s. 0.5 is a typical design value and gives about 1.2 m; the real lift fan is about 1.3 m.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Q2 ================= -->
+  <section aria-labelledby="q2h">
+    <div class="intro">
+      <div class="eyebrow">Question 2 · Cruise</div>
+      <h2 id="q2h">Keeping the engine on its design point, and leaving it</h2>
+      <p>The compressor sees its design condition only when the air reaching it is at 288.15 K, as in hover. Flying faster heats the air by ram compression, so the aircraft must climb into colder air: that is the curve z<sub>R</sub>(M₀). The design cruise is M₀ = 0.9 at 6190 m.</p>
+    </div>
+    <div class="controls">
+      <div class="ctl"><label for="mach">Flight Mach number M₀ (altitude fixed at 6190 m)</label>
+        <input id="mach" type="range" min="0.05" max="2.2" step="0.01" value="0.9"><output id="machOut"></output></div>
+      <div class="ctl"><label>Engine</label><div class="seg" id="mode" role="group" aria-label="Engine model">
+        <button data-m="od" aria-pressed="true">real engine (off-design)</button><button data-m="rb">rubber engine (on-design)</button></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="chart-title">(a) Altitude that keeps the engine on-design</div>
+        <svg id="zr" viewBox="0 0 440 240" role="img" aria-label="z_R of M0"></svg>
+        <p class="small" id="zrNote"></p>
+      </div>
+      <div class="panel">
+        <div class="chart-title">(d, f) T–s diagram at the selected M₀ (faint: design point M₀ = 0.9)</div>
+        <svg id="ts" viewBox="0 0 440 280" role="img" aria-label="T-s diagram"></svg>
+        <div class="legend"><span><i style="background:var(--cold)"></i>compression</span><span><i style="background:var(--hot)"></i>heat addition</span><span><i style="background:var(--alt)"></i>expansion</span><span><i style="background:var(--muted)"></i>rejection at P₀</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="readouts" id="q2ro"></div>
+      <p class="note" id="q2note"></p>
+    </div>
+    <div class="panel">
+      <div class="chart-title">(b, e) Performance vs M₀: solid = real engine (off-design), dashed = rubber engine. Dotted line: design M₀ = 0.9.</div>
+      <div class="charts" id="perf"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="sumh">
+    <div class="intro"><div class="eyebrow">In one paragraph</div><h2 id="sumh">What the homework says</h2></div>
+    <ul class="takeaways">
+      <li>In hover the lift fan takes 28 % of the turbine work (19.8 MW). The core jet (116 kN) and the fan (89 kN) together lift about 205 kN, i.e. 20.9 t.</li>
+      <li>The engine is on-design only along z<sub>R</sub>(M₀), where the air reaches the compressor at 288 K. Above 11 km the air stops getting colder, so only M₀ = 1.28 works, and nothing faster.</li>
+      <li>An afterburning turbojet is a poor subsonic engine (η₀ = 0.18 and TSFC = 37 g/(kN·s) at M₀ = 0.9). It improves steadily with speed because the jet velocity gets closer to the flight speed.</li>
+      <li>Off-design, the compressor keeps the same work but its pressure ratio follows the inlet temperature: 33 at M₀ = 0.3, 11 at M₀ = 2. Per kg of air the engine behaves almost like the rubber engine. The mass flow, and therefore the thrust, changes a lot: 0.93× to 1.7× the design value.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (x, d = 1) => !isFinite(x) ? "–" : x.toFixed(d);
+
+/* ---------------- model (mirror of hw2_code.py) ---------------- */
+const g = 1.4, R = 287.05, cp = g * R / (g - 1), k = (g - 1) / g;
+const PIC = 25, TT4 = 1800, TT7 = 2200, EC = 0.9, ET = 0.9, BETA = 2, LHV = 43e6, TSL = 288.15, PSL = 101325, LAPSE = 0.00649;
+const TAUC = PIC ** (k / EC);
+const tauR = M => 1 + (g - 1) / 2 * M * M;
+const zR = M => (TSL - TSL / tauR(M)) / LAPSE;
+const M_STRAT = Math.sqrt((TSL / (TSL - LAPSE * 11000) - 1) * 2 / (g - 1));
+const MDES = 0.9, ZDES = zR(MDES), T0D = TSL - LAPSE * ZDES;
+
+function turbojet(M0, T0, taut = null, tc = TAUC) {
+  const tr = tauR(M0), tl = TT4 / T0;
+  if (taut === null) taut = 1 - tr * (tc - 1) / tl;
+  const pc = tc ** (EC / k), pt = taut ** (1 / (k * ET)), u0 = M0 * Math.sqrt(g * R * T0);
+  const Pt9 = tr ** (1 / k) * pc * pt, T9 = TT7 / Pt9 ** k, u9 = Math.sqrt(2 * cp * (TT7 - T9));
+  const fb = cp * T0 * (tl - tr * tc) / LHV, fab = cp * (TT7 - TT4 * taut) / LHV, f = fb + fab, sp = u9 - u0;
+  const eth = 0.5 * (u9 * u9 - u0 * u0) / (f * LHV), ep = u0 > 0 ? 2 * u0 / (u9 + u0) : 0;
+  return { M0, T0, tr, tl, tc, pc, taut, pt, Tt2: T0 * tr, Tt3: T0 * tr * tc, Tt5: TT4 * taut, Pt9, T9, u0, u9, fb, fab, f, sp,
+    TSFC: f / sp, eth, ep, e0: eth * ep };
+}
+const DES = turbojet(MDES, T0D);
+const rubber = M => turbojet(M, T0D);
+function offd(M) {
+  const tc = 1 + DES.tr / tauR(M) * (TAUC - 1), o = turbojet(M, T0D, DES.taut, tc);
+  o.mr = (tauR(M) / DES.tr) ** (1 / k) * o.pc / PIC; o.Fr = o.mr * o.sp / DES.sp; return o;
+}
+// hover
+const SPLF = 89e3 / 200, TAULF = 1 + SPLF ** 2 / (2 * cp * TSL), TL0 = TT4 / TSL;
+const TAUT_H = 1 - (TAUC - 1 + BETA * (TAULF - 1)) / TL0, HOV = turbojet(0, TSL, TAUT_H), FC = 100 * HOV.sp;
+const mfp = M => Math.sqrt(g / R) * M * (1 + (g - 1) / 2 * M * M) ** (-(g + 1) / (2 * (g - 1)));
+const Dfan = M => Math.sqrt(4 * (200 * Math.sqrt(TSL) / (PSL * mfp(M))) / Math.PI);
+
+function tsPath(c, n = 40) {
+  const T0 = c.T0, s = (T, P) => cp * Math.log(T / T0) - R * Math.log(P);
+  const Pt2 = c.tr ** (1 / k), Pt3 = Pt2 * c.pc, Pt5 = Pt3 * c.pt;
+  const seg = (a, b, Pf, kind) => ({ kind, pts: Array.from({ length: n + 1 }, (_, i) => { const T = a + (b - a) * i / n; return [s(T, Pf(T)), T]; }) });
+  return [seg(T0, c.Tt2, T => (T / T0) ** (1 / k), "cold"), seg(c.Tt2, c.Tt3, T => Pt2 * (T / c.Tt2) ** (EC / k), "cold"),
+    seg(c.Tt3, TT4, () => Pt3, "hot"), seg(TT4, c.Tt5, T => Pt3 * (T / TT4) ** (1 / (k * ET)), "alt"),
+    seg(c.Tt5, TT7, () => Pt5, "hot"), seg(TT7, c.T9, T => Pt5 * (T / TT7) ** (1 / k), "alt"), seg(c.T9, T0, () => 1, "rej")];
+}
+
+/* ---------------- small SVG chart helper ---------------- */
+function frame(W, H, xr, yr, { L = 44, B = 26, T = 8, Rr = 10, xt = 4, yt = 4, xl = "", yl = "" } = {}) {
+  const sx = x => L + (x - xr[0]) / (xr[1] - xr[0]) * (W - L - Rr), sy = y => T + (yr[1] - y) / (yr[1] - yr[0]) * (H - T - B);
+  let s = "";
+  for (let i = 0; i <= xt; i++) { const x = xr[0] + (xr[1] - xr[0]) * i / xt;
+    s += `<line x1="${sx(x)}" x2="${sx(x)}" y1="${T}" y2="${H - B}" stroke="${tok("--line")}"/><text x="${sx(x)}" y="${H - B + 14}" text-anchor="middle">${+x.toFixed(2)}</text>`; }
+  for (let i = 0; i <= yt; i++) { const y = yr[0] + (yr[1] - yr[0]) * i / yt;
+    s += `<line x1="${L}" x2="${W - Rr}" y1="${sy(y)}" y2="${sy(y)}" stroke="${tok("--line")}"/><text x="${L - 5}" y="${sy(y) + 4}" text-anchor="end">${+y.toPrecision(3)}</text>`; }
+  if (xl) s += `<text x="${W - Rr}" y="${H - 2}" text-anchor="end">${xl}</text>`;
+  if (yl) s += `<text x="${L}" y="${T - 0}" dy="-2">${yl}</text>`;
+  const line = (pts, c, w = 2, dash = "") => `<polyline points="${pts.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(" ")}" fill="none" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+  return { sx, sy, s, line };
+}
+
+/* ---------------- Q1 ---------------- */
+function drawQ1() {
+  const c = HOV, Pt3 = c.pc, Pt5 = Pt3 * c.pt;
+  const st = [["0 / 2", TSL, 1, "inlet"], ["3", c.Tt3, Pt3, "compressor"], ["4", TT4, Pt3, "burner"], ["5", c.Tt5, Pt5, "turbine"],
+    ["7", TT7, Pt5, "afterburner"], ["9", c.T9, 1, "nozzle (static)"]];
+  const xs = [40, 200, 340, 480, 620, 800];
+  let s = `<line x1="200" y1="150" x2="480" y2="150" stroke="${tok("--muted")}" stroke-width="4"/>`;
+  s += `<line x1="200" y1="150" x2="200" y2="40" stroke="${tok("--fan")}" stroke-width="3" stroke-dasharray="6 4"/>`;
+  s += `<rect x="140" y="12" width="120" height="34" rx="6" fill="none" stroke="${tok("--fan")}" stroke-width="2"/><text x="200" y="33" text-anchor="middle" style="fill:${tok("--fan")}">lift fan τ=${fmt(TAULF, 3)}</text>`;
+  s += `<text x="270" y="72" style="fill:${tok("--fan")}">shaft + clutch: ${fmt(200 * cp * TSL * (TAULF - 1) / 1e6, 1)} MW to the fan</text>`;
+  const col = T => { const t = (T - 250) / (2200 - 250); return `hsl(${220 + 140 * t} 70% ${tok("--bg") === "#0e1319" ? 55 : 45}%)`; };
+  st.forEach(([n, T, P, lab], i) => {
+    if (i < st.length - 1) s += `<line x1="${xs[i] + 30}" y1="150" x2="${xs[i + 1] - 30}" y2="150" stroke="${tok("--line")}" stroke-width="18"/>`;
+    s += `<circle cx="${xs[i]}" cy="150" r="26" fill="${col(T)}"/><text x="${xs[i]}" y="154" text-anchor="middle" style="fill:#fff;font-weight:500">${n}</text>` +
+      `<text x="${xs[i]}" y="196" text-anchor="middle">${fmt(T, 0)} K</text><text x="${xs[i]}" y="211" text-anchor="middle">P/P₀ ${fmt(P, 2)}</text>` +
+      `<text x="${xs[i]}" y="226" text-anchor="middle" style="font-size:10px">${lab}</text>`;
+  });
+  s += `<text x="830" y="120" text-anchor="end" style="fill:${tok("--hot")}">u₉ = ${fmt(c.u9, 0)} m/s ↓</text>`;
+  $("#engine").innerHTML = s;
+  const wc = TAUC - 1, wf = BETA * (TAULF - 1), tot = wc + wf;
+  $("#workBar").innerHTML = `<div style="width:${100 * wc / tot}%;background:${tok("--cold")}">compressor ${fmt(wc, 3)} · ${fmt(100 * wc / tot, 0)} %</div>` +
+    `<div style="width:${100 * wf / tot}%;background:${tok("--fan")}">fan ${fmt(wf, 3)} · ${fmt(100 * wf / tot, 0)} %</div>`;
+  const Ft = FC + 89e3;
+  $("#thrustBar").innerHTML = `<div style="width:${100 * FC / Ft}%;background:${tok("--hot")}">core jet ${fmt(FC / 1e3, 1)} kN</div>` +
+    `<div style="width:${100 * 89e3 / Ft}%;background:${tok("--fan")}">lift fan 89 kN</div>`;
+  const ro = [["τ_lf", fmt(TAULF, 3), "fan temp. ratio"], ["π_lf", fmt(TAULF ** (1 / k), 2), "fan pressure ratio"], ["τ_t (hover)", fmt(TAUT_H, 3), "turbine temp. ratio"],
+    ["π_t", fmt(HOV.pt, 3), ""], ["f = f_b + f_AB", fmt(HOV.f, 4), `${fmt(HOV.fb, 4)} + ${fmt(HOV.fab, 4)}`], ["Max weight", fmt(Ft / 1e3, 0) + " kN", `= ${fmt(Ft / 9.80665 / 1e3, 1)} t`]];
+  $("#q1ro").innerHTML = ro.map(([a, b, c]) => `<div class="ro"><span>${a}</span><b>${b}</b><i>${c}</i></div>`).join("");
+}
+function drawFan() {
+  const M = +$("#mfan").value, D = Dfan(M);
+  $("#mfanOut").textContent = `${fmt(M, 2)} → D = ${fmt(D, 2)} m`;
+  const W = 420, H = 200, sc = 62;
+  let s = `<circle cx="110" cy="100" r="${D / 2 * sc}" fill="none" stroke="${tok("--fan")}" stroke-width="3"/>` +
+    `<circle cx="110" cy="100" r="${1.3 / 2 * sc}" fill="none" stroke="${tok("--muted")}" stroke-dasharray="3 3"/>` +
+    `<line x1="${110 - D / 2 * sc}" x2="${110 + D / 2 * sc}" y1="100" y2="100" stroke="${tok("--fan")}"/>` +
+    `<text x="110" y="${100 + D / 2 * sc + 16}" text-anchor="middle">D = ${fmt(D, 2)} m (dashed: 1.3 m)</text>`;
+  const f = frame(190, 170, [0.3, 0.7], [1.0, 1.4], { L: 34, xt: 2, yt: 2 });
+  const pts = Array.from({ length: 41 }, (_, i) => { const m = 0.3 + 0.01 * i; return [m, Dfan(m)]; });
+  s += `<g transform="translate(225,10)">${f.s}${f.line(pts, tok("--fan"))}<circle cx="${f.sx(M)}" cy="${f.sy(D)}" r="4" fill="${tok("--fan")}"/>` +
+    `<text x="186" y="168" text-anchor="end">M₁₂</text><text x="34" y="4">D [m]</text></g>`;
+  $("#fan").innerHTML = s;
+}
+
+/* ---------------- Q2 ---------------- */
+let MODE = "od";
+const MS = Array.from({ length: 216 }, (_, i) => 0.05 + 0.01 * i);
+const RB = MS.map(rubber), OD = MS.map(offd);
+
+function drawZR(M) {
+  const f = frame(440, 240, [0, 1.6], [0, 16], { xt: 4, yt: 4, xl: "M₀", yl: "z [km]" });
+  const pts = MS.filter(m => m <= M_STRAT).map(m => [m, zR(m) / 1e3]);
+  let s = f.s + `<rect x="${f.sx(0)}" y="${f.sy(16)}" width="${f.sx(1.6) - f.sx(0)}" height="${f.sy(11) - f.sy(16)}" fill="${tok("--accent")}" opacity=".06"/>` +
+    `<text x="${f.sx(0.05)}" y="${f.sy(11) - 6}">stratosphere (T constant)</text>` +
+    f.line(pts, tok("--accent"), 2.5) + f.line([[M_STRAT, 11], [M_STRAT, 16]], tok("--hot"), 2, "5 4") +
+    `<circle cx="${f.sx(MDES)}" cy="${f.sy(ZDES / 1e3)}" r="5" fill="${tok("--ink")}"/><text x="${f.sx(MDES) + 8}" y="${f.sy(ZDES / 1e3) + 14}">design 0.9 · 6190 m</text>`;
+  if (M <= 1.6) s += `<line x1="${f.sx(M)}" x2="${f.sx(M)}" y1="${f.sy(0)}" y2="${f.sy(16)}" stroke="${tok("--muted")}" stroke-dasharray="2 3"/>`;
+  if (M <= M_STRAT) s += `<circle cx="${f.sx(M)}" cy="${f.sy(zR(M) / 1e3)}" r="5" fill="none" stroke="${tok("--accent")}" stroke-width="2"/>`;
+  $("#zr").innerHTML = s;
+  $("#zrNote").textContent = M <= M_STRAT
+    ? `At M₀ = ${fmt(M, 2)} the engine is on-design at z = ${fmt(zR(M), 0)} m (T₀ = ${fmt(TSL / tauR(M), 1)} K, ram heats it to 288.15 K). The rest of this section stays at 6190 m.`
+    : `At M₀ = ${fmt(M, 2)} > ${fmt(M_STRAT, 3)} no altitude works: even the coldest air (216.8 K above 11 km) is heated above 288.15 K by ram compression.`;
+}
+
+function drawTS(c) {
+  const f = frame(440, 280, [-100, 1700], [0, 2400], { L: 44, xt: 6, yt: 4, xl: "s − s₀ [J/(kg·K)]", yl: "T [K]" });
+  const colr = { cold: tok("--cold"), hot: tok("--hot"), alt: tok("--alt"), rej: tok("--muted") };
+  let s = f.s;
+  tsPath(DES).forEach(sg => s += f.line(sg.pts, tok("--muted"), 1.5, sg.kind === "rej" ? "3 3" : "").replace("<polyline", '<polyline opacity=".35"'));
+  const segs = tsPath(c);
+  segs.forEach(sg => s += f.line(sg.pts, colr[sg.kind], 2.5, sg.kind === "rej" ? "4 3" : ""));
+  const lab = ["0", "2", "3", "4", "5", "7", "9"], ends = [segs[0].pts[0], ...segs.slice(0, 6).map(sg => sg.pts[sg.pts.length - 1])];
+  ends.forEach(([x, y], i) => s += `<text x="${f.sx(x) + 5}" y="${f.sy(y) - 4}" style="fill:${tok("--ink")}">${lab[i]}</text>`);
+  $("#ts").innerHTML = s;
+}
+
+const PERF = [["sp", "Specific thrust F/ṁ [N·s/kg]", 1, 0], ["TSFC", "TSFC [g/(kN·s)]", 1e6, 1], ["f", "Fuel-air ratio f [–]", 1, 4],
+  ["eth", "Thermal efficiency η_th", 1, 3], ["ep", "Propulsive efficiency η_p", 1, 3], ["e0", "Overall efficiency η₀", 1, 3]];
+function drawPerf(M) {
+  const i = Math.round((M - 0.05) / 0.01);
+  $("#perf").innerHTML = PERF.map(([key, title, sc, d]) => {
+    const yr = OD.concat(RB).map(o => o[key] * sc), lo = Math.min(...yr), hi = Math.max(...yr), pad = (hi - lo) * 0.08, y0 = lo >= 0 ? Math.max(0, lo - pad) : lo - pad;
+    const f = frame(320, 190, [0, 2.2], [y0, hi + pad], { L: 48, B: 22, xt: 2, yt: 3 });
+    const od = OD.map((o, j) => [MS[j], o[key] * sc]), rb = RB.map((o, j) => [MS[j], o[key] * sc]);
+    const vo = OD[i][key] * sc, vr = RB[i][key] * sc;
+    return `<div><div class="chart-title">${title}</div><svg viewBox="0 0 320 204">${f.s}` +
+      `<line x1="${f.sx(MDES)}" x2="${f.sx(MDES)}" y1="8" y2="168" stroke="${tok("--muted")}" stroke-dasharray="1 3"/>` +
+      f.line(rb, tok("--alt"), 1.6, "5 3") + f.line(od, tok("--accent"), 2) +
+      `<line x1="${f.sx(M)}" x2="${f.sx(M)}" y1="8" y2="168" stroke="${tok("--hot")}"/>` +
+      `<circle cx="${f.sx(M)}" cy="${f.sy(vo)}" r="3.5" fill="${tok("--accent")}"/><circle cx="${f.sx(M)}" cy="${f.sy(vr)}" r="3" fill="${tok("--alt")}"/>` +
+      `<text x="314" y="202" text-anchor="end">real ${fmt(vo, d)} · rubber ${fmt(vr, d)}</text></svg></div>`;
+  }).join("");
+}
+
+function drawQ2() {
+  const M = +$("#mach").value, c = MODE === "od" ? offd(M) : rubber(M);
+  $("#machOut").textContent = `${fmt(M, 2)}  (u₀ = ${fmt(c.u0, 0)} m/s)`;
+  drawZR(M); drawTS(c); drawPerf(M);
+  const ro = [["π_c", fmt(c.pc, 1), MODE === "od" ? "follows inlet temp." : "fixed at 25"], ["τ_t", fmt(c.taut, 3), MODE === "od" ? "fixed (choked)" : "power balance"],
+    ["T_t2", fmt(c.Tt2, 0) + " K", "ram heating"], ["T_t3", fmt(c.Tt3, 0) + " K", "compressor exit"], ["P_t9/P₀", fmt(c.Pt9, 1), "nozzle ratio"],
+    ["u₉", fmt(c.u9, 0) + " m/s", `T₉ = ${fmt(c.T9, 0)} K`], ["F/ṁ", fmt(c.sp, 0) + " N·s/kg", ""], ["TSFC", fmt(c.TSFC * 1e6, 1), "g/(kN·s)"],
+    ["f", fmt(c.f, 4), `f_b ${fmt(c.fb, 4)} · f_AB ${fmt(c.fab, 4)}`], ["η_th · η_p = η₀", fmt(c.e0, 3), `${fmt(c.eth, 3)} × ${fmt(c.ep, 3)}`]];
+  if (MODE === "od") ro.push(["ṁ / ṁ_design", fmt(c.mr, 2), "air swallowed"], ["F / F_design", fmt(c.Fr, 2), "actual thrust"]);
+  $("#q2ro").innerHTML = ro.map(([a, b, d]) => `<div class="ro"><span>${a}</span><b>${b}</b><i>${d}</i></div>`).join("");
+  $("#q2note").textContent = Math.abs(M - MDES) < 0.005 ? "Design point (Q2 c, d): τ_t = 0.715, because the turbine now drives only the compressor. The afterburner adds about as much heat as the burner, but at a 3.7× lower pressure, so the jet still leaves at 1095 K."
+    : MODE === "od" ? (M < MDES ? "Slower than design: the air enters colder, so the same compressor work gives a higher π_c. The engine swallows less air (the choked turbine sets the corrected flow), so the actual thrust drops even though F/ṁ rises."
+      : "Faster than design: ram heating lowers π_c, but the total pressure ratio π_r·π_c·π_t still rises, so more air goes through and the thrust grows strongly. Real limits (compressor choke, T_t3) are not modelled.")
+    : "Rubber engine: a new engine is designed at every M₀ with π_c = 25. The turbine has to take more work as T_t2 rises, so π_t falls and the afterburner's expansion ratio grows only slowly: η_th peaks near M₀ ≈ 1.9.";
+}
+
+drawQ1(); drawFan(); drawQ2();
+$("#mfan").oninput = drawFan;
+$("#mach").oninput = drawQ2;
+$("#mode").onclick = e => { const b = e.target.closest("button"); if (!b) return; MODE = b.dataset.m;
+  [...$("#mode").children].forEach(x => x.setAttribute("aria-pressed", x === b)); drawQ2(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawQ1(); drawFan(); drawQ2(); });
+</script>

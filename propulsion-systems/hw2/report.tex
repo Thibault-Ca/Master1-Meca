@@ -1,0 +1,315 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\newcommand{\dm}{\dot m}
+\newcommand{\ul}{_{lf}}
+
+\title{LMECA2550 -- Aircraft propulsion systems\\[2pt] \large Homework 2: Turbojet cycle analysis of the F-35B}
+\author{FIRSTNAME LASTNAME}  % TODO: fill in
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Assumptions and notation}
+Air is a calorically perfect gas with $\gamma=1.4$, $R=287.05$~J/(kg\,K), hence
+$c_p=\gamma R/(\gamma-1)=1004.7$~J/(kg\,K), used for every station including the burnt gases.
+The inlet, burner, afterburner and nozzles are loss-free ($\pi_d=\pi_b=\pi_{AB}=\pi_n=1$) and the shafts have no mechanical losses.
+The compressor and turbine have polytropic efficiencies $e_c=e_t=0.9$, so that
+\[
+\tau_c=\pi_c^{(\gamma-1)/(\gamma e_c)},\qquad \pi_t=\tau_t^{\gamma/((\gamma-1)e_t)} .
+\]
+Both nozzles are optimally expanded ($P_9=P_{1e}=P_0$). The fuel mass is neglected in the mass balances ($f\ll1$), as in the course's cycle formulas; the discussion before the conclusion quantifies this approximation.
+The usual ratios are $\tau_r=1+\frac{\gamma-1}{2}M_0^2$, $\pi_r=\tau_r^{\gamma/(\gamma-1)}$, $\tau_\lambda=T_{t4}/T_0$ and $\tau_{\lambda,AB}=T_{t7}/T_0$.
+Every number below is produced by the script \texttt{hw2\_code.py}.
+
+%=====================================================================
+\section{Hovering flight ($M_0\approx0$, $z\approx0$)}
+At sea level $T_0=288.15$~K and $P_0=101\,325$~Pa.
+
+\subsection*{(a) Specific thrust of the lift fan}
+The ideal fan raises the total temperature by $\tau\ul=T_{t13}/T_{t12}$, isentropically, so $\pi\ul=\tau\ul^{\gamma/(\gamma-1)}$.
+With an ideal inlet ($T_{t12}=T_0\tau_r$, $P_{t12}=P_0\pi_r$) and an isentropic nozzle expanding to $P_0$,
+\[
+T_{1e}=\frac{T_{t13}}{(P_{t13}/P_0)^{(\gamma-1)/\gamma}}=\frac{T_0\tau_r\tau\ul}{\tau_r\tau\ul}=T_0,
+\qquad
+u_{1e}^2=2c_p\left(T_{t13}-T_{1e}\right)=2c_pT_0\left(\tau_r\tau\ul-1\right).
+\]
+The thrust is $F\ul=\dm\ul(u_{1e}-u_0)$, so
+\[
+\boxed{\frac{F\ul}{\dm\ul}=a_0\left[\sqrt{\frac{2}{\gamma-1}\left(\tau_r\tau\ul-1\right)}-M_0\right]
+\;\xrightarrow{\;M_0=0\;}\;\sqrt{2c_pT_0\left(\tau\ul-1\right)}}
+\]
+
+\subsection*{(b) Fan temperature ratio}
+$F\ul/\dm\ul=89\,000/200=445$~m/s. Inverting (a) at $M_0=0$:
+\[
+\tau\ul=1+\frac{(F\ul/\dm\ul)^2}{2c_pT_0}=1+\frac{445^2}{2\cdot1004.7\cdot288.15}=\mathbf{1.342},
+\qquad \pi\ul=\tau\ul^{3.5}=2.80 .
+\]
+The fan absorbs a power $\dm\ul c_pT_0(\tau\ul-1)=19.8$~MW.
+
+\subsection*{(c) Lift-fan diameter}
+The flow at the fan face must stay well subsonic relative to the blades; typical fan-face Mach numbers are 0.4--0.6. We take $M_{12}=0.5$.
+At hover the inlet is ideal, so $T_{t12}=T_0$ and $P_{t12}=P_0$. The mass-flow function
+\[
+\dm=\frac{A P_t}{\sqrt{T_t}}\sqrt{\frac{\gamma}{R}}\,M\left(1+\frac{\gamma-1}{2}M^2\right)^{-\frac{\gamma+1}{2(\gamma-1)}}
+\]
+gives $A=1.110$~m$^2$ and, for a disc without hub, $D=\sqrt{4A/\pi}=\mathbf{1.19}$~m.
+With a hub-to-tip ratio of 0.3 the tip diameter becomes 1.25~m.
+Figure~\ref{fig:fan} shows how $D$ depends on the assumed Mach number: from 1.30~m at $M_{12}=0.4$ to 1.12~m at $0.6$.
+The real F-35B lift fan has a diameter of about 1.3~m, so the estimate is of the right size.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\textwidth]{figs/q1c_fan_diameter.pdf}
+\caption{Lift-fan diameter as a function of the fan-face Mach number ($\dm\ul=200$~kg/s, sea level).}
+\label{fig:fan}
+\end{figure}
+
+\subsection*{(d) Power balance in hover}
+The turbine drives both the compressor (core flow $\dm_c$) and, through the shaft and clutch, the lift fan (flow $\dm\ul=\beta\dm_c$):
+\[
+\dm_c c_p\left(T_{t4}-T_{t5}\right)=\dm_c c_p\left(T_{t3}-T_{t2}\right)+\dm\ul c_p\left(T_{t13}-T_{t12}\right).
+\]
+Dividing by $\dm_c c_pT_0$ and using $T_{t2}=T_{t12}=T_0\tau_r$ gives
+$\tau_\lambda(1-\tau_t)=\tau_r(\tau_c-1)+\beta\,\tau_r(\tau\ul-1)$. In hover $\tau_r=1$, so
+\[
+\boxed{\tau_\lambda\left(1-\tau_t\right)=\left(\tau_c-1\right)+\beta\left(\tau\ul-1\right)}
+\]
+
+\subsection*{(e) Turbine temperature ratio in hover}
+With $\tau_c=25^{0.4/(1.4\cdot0.9)}=2.778$ and $\tau_\lambda=1800/288.15=6.247$:
+\[
+\tau_t=1-\frac{(\tau_c-1)+\beta(\tau\ul-1)}{\tau_\lambda}=1-\frac{1.778+2\cdot0.342}{6.247}=\mathbf{0.606},
+\qquad \pi_t=\tau_t^{\gamma/((\gamma-1)e_t)}=0.142 .
+\]
+About 28\% of the turbine work goes to the lift fan ($\beta(\tau\ul-1)=0.684$ out of $2.462$).
+
+\subsection*{(f) Maximum weight in hover}
+$\dm_c=\dm\ul/\beta=100$~kg/s. The core nozzle (vectored downwards) is fed at
+$P_{t9}/P_0=\pi_c\pi_t=3.56$ and $T_{t9}=T_{t7}=2200$~K, so
+\[
+T_9=\frac{T_{t7}}{(P_{t9}/P_0)^{(\gamma-1)/\gamma}}=1531\text{ K},\qquad
+u_9=\sqrt{2c_p(T_{t7}-T_9)}=1160\text{ m/s},\qquad F_c=\dm_c u_9=116.0\text{ kN}.
+\]
+Both jets point down at $M_0=0$, so the largest weight the aircraft can hold is
+\[
+W_{max}=F_c+F\ul=116.0+89=\mathbf{205}\text{ kN}\quad\Longleftrightarrow\quad m_{max}\approx20.9\text{ t}.
+\]
+It is a maximum because $T_{t4}$ and $T_{t7}$ are at their limits and the fan is at its design point.
+The fuel-to-air ratios are $f_b=c_pT_0(\tau_\lambda-\tau_c)/LHV=0.0234$ and $f_{AB}=c_p(T_{t7}-T_{t5})/LHV=0.0259$.
+Counting the fuel in the jet, $(1+f)\dm_c u_9$, would raise $F_c$ to 121.7~kN, a 5\% correction.
+The cycle is drawn in Figure~\ref{fig:tshover}: the large temperature drop over the turbine (4--5) is the work that drives the lift fan.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.6\textwidth]{figs/q1_ts_hover.pdf}
+\caption{$T$-$s$ diagram of the turbojet in hover with the lift fan engaged.
+Stations 2--7 are stagnation states and 0, 9 static states; the dotted line closes the cycle at $P_0$.}
+\label{fig:tshover}
+\end{figure}
+
+%=====================================================================
+\section{Cruising flight}
+
+\subsection*{(a) Altitude for on-design operation, $z_R(M_0)$}
+In the off-design power balance at fixed $\tau_t$, $\tau_c-1=(\tau_\lambda/\tau_r)(1-\tau_t)$, the compressor operating point depends only on
+$\tau_\lambda/\tau_r=T_{t4}/T_{t2}$.
+In other words, a compressor runs at its design pressure ratio and corrected speed when it sees the same corrected inlet temperature.
+With $T_{t4}=1800$~K kept at its design value, the engine is on-design when $T_{t2}$ equals its hover value, $T_{t2}=T_{SL}=288.15$~K:
+\[
+T_0(z)\,\tau_r(M_0)=T_{SL}
+\quad\Longrightarrow\quad
+\boxed{z_R(M_0)=\frac{T_{SL}}{0.00649}\left(1-\frac{1}{1+\frac{\gamma-1}{2}M_0^2}\right)}\ \text{[m]}.
+\]
+Physically, the faster the aircraft flies, the higher it must fly so that the colder air cancels the ram heating.
+At $M_0=0.9$, $\tau_r=1.162$ and $z_R=\mathbf{6190}$~m ($T_0=247.98$~K, $P_0=45.97$~kPa).
+
+\paragraph{Above 11 km.} The troposphere ends at $z_R=11$~km, which is reached at $M_0=1.283$ ($T_0=216.76$~K).
+In the stratosphere the temperature is constant, so $T_{t2}$ depends only on $M_0$.
+The design point is then possible only at exactly $M_0=1.283$, at any altitude (the vertical branch in Figure~\ref{fig:zR}).
+Faster than $M_0=1.283$ the engine can never be on-design: no air is cold enough, and $T_{t2}>288.15$~K always.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\textwidth]{figs/q2a_zR.pdf}
+\caption{Altitude $z_R(M_0)$ that keeps the turbojet at its design point.}
+\label{fig:zR}
+\end{figure}
+
+\subsection*{(b) Rubber engine at $z=z_R(0.9)$}
+From here on the altitude is fixed at $6190$~m. For each $M_0$ a new engine is designed with $\pi_c=25$, $T_{t4}=1800$~K and $T_{t7}=2200$~K.
+The fan is disengaged, so $\tau_t=1-\tau_r(\tau_c-1)/\tau_\lambda$ (see (c)). The performance quantities are:
+\begin{align*}
+\frac{F}{\dm}&=u_9-u_0,\qquad
+u_9=\sqrt{2c_pT_{t7}\left[1-\left(\frac{P_0}{P_{t9}}\right)^{\frac{\gamma-1}{\gamma}}\right]},\qquad
+\frac{P_{t9}}{P_0}=\pi_r\pi_c\pi_t,\\
+f&=f_b+f_{AB}=\frac{c_pT_0(\tau_\lambda-\tau_r\tau_c)}{LHV}+\frac{c_p(T_{t7}-T_{t4}\tau_t)}{LHV}=\frac{c_p(T_{t7}-T_{t2})}{LHV},\qquad
+TSFC=\frac{f}{F/\dm},\\
+\eta_{th}&=\frac{(u_9^2-u_0^2)/2}{f\,LHV},\qquad
+\eta_p=\frac{2u_0}{u_9+u_0},\qquad
+\eta_0=\eta_{th}\eta_p=\frac{F u_0}{\dm f\,LHV}.
+\end{align*}
+The total $f$ simplifies because the turbine work equals the compressor work ($T_{t4}-T_{t5}=T_{t3}-T_{t2}$).
+All the heat added therefore just raises the gas from $T_{t2}$ to $T_{t7}$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figs/q2b_rubber.pdf}
+\caption{On-design (rubber engine) performance at $z=6190$~m; the dotted line marks $M_0=0.9$.}
+\label{fig:rubber}
+\end{figure}
+
+\begin{table}[H]\centering
+\begin{tabular}{lcccccc}\toprule
+$M_0$ & $F/\dm$ [N\,s/kg] & TSFC [g/(kN\,s)] & $f$ & $\eta_{th}$ & $\eta_p$ & $\eta_0$\\\midrule
+0.5 & 1286 & 35.2 & 0.0453 & 0.529 & 0.197 & 0.104\\
+0.9 & 1206 & 37.0 & 0.0447 & 0.557 & 0.320 & 0.178\\
+1.5 & 1089 & 39.5 & 0.0430 & 0.600 & 0.465 & 0.279\\
+2.0 & 966 & 42.4 & 0.0410 & 0.611 & 0.567 & 0.346\\\bottomrule
+\end{tabular}
+\caption{Rubber-engine performance at a few Mach numbers.}
+\end{table}
+
+\paragraph{Comments.}
+\begin{itemize}
+\item \textbf{Specific thrust} decreases with $M_0$. The jet velocity $u_9$ grows with the ram pressure ratio, but more slowly than the flight speed $u_0$.
+\item \textbf{Fuel-to-air ratio} decreases slightly, from 0.0456 to 0.040. Ram heating raises $T_{t2}$, so less fuel is needed to reach the fixed $T_{t7}$.
+\item \textbf{TSFC} rises from 32 to 44~g/(kN\,s), because the thrust per unit air falls faster than the fuel per unit air.
+\item \textbf{Propulsive efficiency} grows almost linearly with $M_0$, since the ratio $u_0/u_9$ rises. This is what drives the overall efficiency up.
+\item \textbf{Thermal efficiency} first increases with the overall pressure ratio $\pi_r\pi_c$, then flattens and falls beyond $M_0\approx1.9$.
+  The afterburner adds about half of the heat, and what matters for that heat is the nozzle pressure ratio $\pi_r\pi_c\pi_t$.
+  At high $M_0$ the turbine must drive a compressor with a hotter inlet, so $\tau_t$ and $\pi_t$ fall and $P_{t9}/P_0$ grows only slowly.
+\item Overall, an afterburning turbojet is a poor engine at subsonic speeds: $\eta_0\approx0.18$ at $M_0=0.9$, with a very high TSFC. It becomes attractive only when supersonic.
+\end{itemize}
+
+\subsection*{(c) Turbine temperature ratio in cruise}
+With the fan disengaged, the turbine drives only the compressor:
+\[
+\dm_c c_p(T_{t4}-T_{t5})=\dm_c c_p(T_{t3}-T_{t2})
+\;\Longrightarrow\;
+\boxed{\tau_t=1-\frac{\tau_r}{\tau_\lambda}\left(\tau_c-1\right)}
+=1-\frac{1.162}{7.259}\,1.778=\mathbf{0.715},
+\]
+with $\tau_\lambda=1800/247.98=7.259$. Then $\pi_t=0.272$.
+This is higher than in hover ($\tau_t=0.606$) because the turbine no longer drives the 19.8~MW lift fan.
+
+\subsection*{(d) Cycle analysis at $M_0=0.9$, $z=6190$~m}
+\begin{table}[H]\centering
+\begin{tabular}{lccc l}\toprule
+Station & $T$ or $T_t$ [K] & $P/P_0$ & $P$ [kPa] & Process\\\midrule
+0 (static) & 247.98 & 1.000 & 45.97 & free stream\\
+t2 & 288.15 & 1.691 & 77.75 & isentropic ram compression\\
+t3 & 800.59 & 42.28 & 1943.7 & compressor, $e_c=0.9$\\
+t4 & 1800.00 & 42.28 & 1943.7 & burner, constant $P_t$\\
+t5 & 1287.56 & 11.49 & 528.2 & turbine, $e_t=0.9$\\
+t7 & 2200.00 & 11.49 & 528.2 & afterburner, constant $P_t$\\
+9 (static) & 1095.16 & 1.000 & 45.97 & isentropic nozzle to $P_0$\\\bottomrule
+\end{tabular}
+\caption{Station values of the afterburning turbojet at the design point.}
+\label{tab:stations}
+\end{table}
+The jet leaves at $u_9=1490$~m/s while $u_0=284$~m/s, so $F/\dm=1206$~N\,s/kg.
+The fuel-to-air ratios are $f_b=0.0234$ and $f_{AB}=0.0213$ ($f=0.0447$), giving TSFC$=37.0$~g/(kN\,s), $\eta_{th}=0.557$, $\eta_p=0.320$ and $\eta_0=0.178$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{figs/q2d_ts_design.pdf}
+\caption{$T$-$s$ diagram at the design point ($M_0=0.9$, $z=6190$~m). Entropy is measured from the free-stream state.}
+\label{fig:tsdes}
+\end{figure}
+
+\paragraph{Comments.}
+\begin{itemize}
+\item Inlet (0--2) and nozzle (7--9) are vertical, since they are isentropic.
+\item Compression (2--3) and expansion (4--5) lean to the right: the polytropic losses generate entropy.
+\item The two heat additions follow isobars: $P_{t3}=42.3P_0$ in the burner and $P_{t5}=11.5P_0$ in the afterburner.
+\item The afterburner adds almost as much heat as the main burner ($f_{AB}\approx f_b$), but at a 3.7 times lower pressure.
+  That heat is therefore converted less efficiently: the jet still leaves at $T_9=1095$~K, which is why $\eta_{th}$ is only 0.56.
+\item The cycle closes along the $P_0$ isobar (9--0, dotted), which stands for the heat the jet rejects to the atmosphere.
+\item The area enclosed corresponds to the kinetic energy given to the air; the code checks that it equals $q_{in}-q_{out}$.
+\end{itemize}
+
+\subsection*{(e) Off-design performance at $z=z_R(0.9)$}
+The engine is now the one designed at $M_0=0.9$. Its turbine and nozzle throats are choked, so $\tau_t=0.715$ (and $\pi_t$) stay constant, while $T_{t4}=1800$~K and $T_{t7}=2200$~K are held.
+$T_0$ is fixed because the altitude is fixed. The power balance then fixes the compressor:
+\[
+\tau_r(\tau_c-1)=\tau_\lambda(1-\tau_t)=\text{const}
+\quad\Longrightarrow\quad
+\tau_c=1+\frac{\tau_{r,R}}{\tau_r}\left(\tau_{c,R}-1\right),\qquad
+\frac{\dm}{\dm_R}=\frac{\pi_r\pi_c}{\pi_{r,R}\pi_{c,R}},
+\]
+where $R$ marks the design point. The mass-flow ratio comes from the choked turbine throat at fixed $T_{t4}$ and $P_0$.
+The performance follows from the same formulas as in (b).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figs/q2e_offdesign.pdf}
+\caption{Off-design (solid) compared with on-design (dashed) performance at $z=6190$~m.}
+\label{fig:od}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\textwidth]{figs/q2e_offdesign_operating.pdf}
+\caption{Off-design compressor pressure ratio, mass flow and thrust relative to the design point.}
+\label{fig:odop}
+\end{figure}
+
+\begin{table}[H]\centering
+\begin{tabular}{lccccccc}\toprule
+$M_0$ & $\pi_c$ & $F/\dm$ & TSFC & $\eta_{th}$ & $\eta_0$ & $\dm/\dm_R$ & $F/F_R$\\\midrule
+0.3 & 32.9 & 1354 & 33.6 & 0.534 & 0.066 & 0.83 & 0.93\\
+0.9 & 25.0 & 1206 & 37.0 & 0.557 & 0.178 & 1.00 & 1.00\\
+1.5 & 16.3 & 1085 & 39.7 & 0.596 & 0.278 & 1.41 & 1.27\\
+2.0 & 11.1 & 990 & 41.4 & 0.633 & 0.355 & 2.06 & 1.69\\\bottomrule
+\end{tabular}
+\caption{Off-design operating points ($F/\dm$ in N\,s/kg, TSFC in g/(kN\,s)).}
+\end{table}
+
+\paragraph{Comments.}
+\begin{itemize}
+\item \textbf{Compressor.} Its work per kg, $c_p(T_{t3}-T_{t2})$, stays constant because the turbine work is fixed.
+  When $M_0$ drops, the inlet air is colder and the same work gives a higher pressure ratio (33 at $M_0=0.3$).
+  When $M_0$ rises, the hotter inlet air lowers it (11 at $M_0=2$).
+  In practice the high-$\pi_c$ side moves towards surge, and the high-$M_0$ side towards compressor choke and $T_{t3}$ limits, neither of which this model captures.
+\item \textbf{Specific thrust and TSFC.} Below the design point the off-design engine has a higher $\pi_c$ than the rubber engine, hence a higher nozzle pressure ratio: a slightly larger $F/\dm$ and a lower TSFC.
+  Above $M_0\approx1.6$ the fixed $\tau_t$ gives a larger $\pi_t$ than the rubber engine's, so the off-design engine is again slightly better.
+  Between these points the two curves almost coincide.
+\item \textbf{Fuel-to-air ratio} is exactly the same for both engines, $f=c_p(T_{t7}-T_{t2})/LHV$, since it only depends on $T_{t2}$.
+\item \textbf{Efficiencies.} $\eta_p$ depends mainly on $u_0/u_9$ and is almost identical for the two engines. $\eta_{th}$ keeps increasing off-design, where it saturated for the rubber engine.
+\item \textbf{Thrust.} The specific quantities change by only $\pm10$\%, but the mass flow follows $\pi_r\pi_c$. The thrust falls to 93\% of the design value at $M_0=0.3$ and rises to 170\% at $M_0=2$, through the strong increase in mass flow.
+\end{itemize}
+
+\subsection*{(f) Off-design $T$-$s$ diagrams}
+\begin{figure}[H]\centering
+\includegraphics[width=0.66\textwidth]{figs/q2f_ts_offdesign.pdf}
+\caption{$T$-$s$ diagrams at $M_0=0.3$, 1.5 and 2.0 (off-design) compared with the design point $M_0=0.9$, all at $z=6190$~m (same reference state).}
+\label{fig:tsod}
+\end{figure}
+\begin{itemize}
+\item All cycles start from the same free-stream state, since $z$ is fixed, and close on the same $P_0$ isobar.
+\item The ram rise 0--2 grows with $M_0$: $T_{t2}=252$, 288, 360 and 446~K.
+\item The compressor rise $T_{t3}-T_{t2}\approx512$~K is identical in all cases, because the turbine work is fixed. The compressor line is just shifted up by the ram temperature.
+\item The turbine (4--5) and afterburner (5--7) temperature changes are identical in all cases. The cycles are only shifted in entropy, because the burner adds less heat when $T_{t3}$ is higher.
+\item At high $M_0$ the cycle is taller in pressure ($P_{t9}/P_0$ goes from 9.5 at $M_0=0.3$ to 23.6 at $M_0=2$). The nozzle expands further, so $T_9$ is lower: less heat is rejected per unit heat added, which is why $\eta_{th}$ increases.
+\item At low $M_0$ the burner line is longer, since more fuel is burnt in the core, and the nozzle exit temperature is higher.
+\end{itemize}
+
+\section*{Discussion of the fuel-mass assumption}
+The total fuel-to-air ratio is $f\approx0.045$--$0.049$ with the afterburner on.
+Keeping $(1+f)$ in the power balance and in the momentum of the jet would raise the thrust by about 5\% and change $\tau_t$ by about 1.5\%.
+None of the trends above would change.
+
+\section*{Conclusion}
+\begin{itemize}
+\item In hover, the lift fan absorbs 28\% of the turbine work. The engine and fan together can hold about 205~kN, i.e.\ 20.9~t.
+\item The turbojet stays at its design point only along $z_R(M_0)$: 6190~m at $M_0=0.9$, and impossible beyond $M_0=1.28$.
+\item At fixed altitude the afterburning turbojet is inefficient at subsonic speed ($\eta_0=0.18$ at $M_0=0.9$) and improves steadily with Mach number.
+\item The off-design engine behaves almost like the rubber engine in specific terms. Its thrust, however, changes strongly with $M_0$ through the mass flow.
+\end{itemize}
+
+\section*{Use of AI tools}
+% TODO: adapt this statement so it describes exactly how you used the tool.
+An AI assistant (Claude, Anthropic) was used to help derive and check the cycle equations, write the Python script, produce the figures and draft this report.
+All results were checked against hand calculations of the main values ($\tau\ul$, $\tau_t$, $z_R$, station temperatures).
+
+\end{document}
