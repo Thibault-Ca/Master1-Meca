@@ -228,7 +228,7 @@ The fuel-to-air ratios are $f_b=0.0234$ and $f_{AB}=0.0213$ ($f=0.0447$), giving
 \item The afterburner adds almost as much heat as the main burner ($f_{AB}\approx f_b$), but at a 3.7 times lower pressure.
   That heat is therefore converted less efficiently: the jet still leaves at $T_9=1095$~K, which is why $\eta_{th}$ is only 0.56.
 \item The cycle closes along the $P_0$ isobar (9--0, dotted), which stands for the heat the jet rejects to the atmosphere.
-\item The area enclosed corresponds to the kinetic energy given to the air; the code checks that it equals $q_{in}-q_{out}$.
+\item The kinetic energy given to the air equals the heat added minus the heat rejected, $q_{in}-q_{out}$; the code checks this. The enclosed area is slightly larger than this net work, because the compressor and turbine losses also generate entropy ($T\,ds>\delta q$).
 \end{itemize}
 
 \subsection*{(e) Off-design performance at $z=z_R(0.9)$}
@@ -276,7 +276,7 @@ $M_0$ & $\pi_c$ & $F/\dm$ & TSFC & $\eta_{th}$ & $\eta_0$ & $\dm/\dm_R$ & $F/F_R
   Between these points the two curves almost coincide.
 \item \textbf{Fuel-to-air ratio} is exactly the same for both engines, $f=c_p(T_{t7}-T_{t2})/LHV$, since it only depends on $T_{t2}$.
 \item \textbf{Efficiencies.} $\eta_p$ depends mainly on $u_0/u_9$ and is almost identical for the two engines. $\eta_{th}$ keeps increasing off-design, where it saturated for the rubber engine.
-\item \textbf{Thrust.} The specific quantities change by only $\pm10$\%, but the mass flow follows $\pi_r\pi_c$. The thrust falls to 93\% of the design value at $M_0=0.3$ and rises to 170\% at $M_0=2$, through the strong increase in mass flow.
+\item \textbf{Thrust.} Between $M_0=0.3$ and 2 the specific thrust changes by $+12$\% to $-18$\%, while the mass flow, which follows $\pi_r\pi_c$, goes from 0.83 to 2.06 times its design value. The thrust falls to 93\% of the design value at $M_0=0.3$ and rises to 170\% at $M_0=2$, through the strong increase in mass flow.
 \end{itemize}
 
 \subsection*{(f) Off-design $T$-$s$ diagrams}
